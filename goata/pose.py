@@ -136,13 +136,15 @@ def clean(
     smooth_s: float = 0.1,
     min_len_s: float = 2.0,
 ) -> list[Track]:
-    """Mask low-confidence points, bridge brief hip gaps, and smooth observed points."""
+    """Mask low-confidence and offscreen points, bridge brief hip gaps, and smooth."""
     if not len(track):
         return []
     t, visibility = track.t, track.visibility
     visible = np.isfinite(visibility) & (visibility >= min_vis)
+    # MediaPipe can predict confident 3D landmarks beyond the image boundaries.
+    visible &= ((track.image >= 0) & (track.image <= 1)).all(axis=2)
     world = np.where((visible & np.isfinite(track.world).all(axis=2))[:, :, None], track.world, np.nan)
-    image = np.where((visible & np.isfinite(track.image).all(axis=2))[:, :, None], track.image, np.nan)
+    image = np.where(visible[:, :, None], track.image, np.nan)
     missing = np.isnan(world[:, [LEFT_HIP, RIGHT_HIP], 0]).any(axis=1)
     if np.any(t[1:] <= t[:-1]):
         # Smoothing requires sorted times. Prefer a tracked row at each duplicate.

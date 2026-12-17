@@ -153,6 +153,30 @@ def test_low_visibility_becomes_nan_without_changing_source():
         np.testing.assert_array_equal(values, original)
 
 
+def test_cropped_feet_cannot_be_scored_even_with_high_visibility():
+    track = synth_walk(n_steps=16, turn_to_yaw=90)
+    track.image[:, 29:33, 1] = 1.15  # Heels and toes below the image, ankles visible.
+
+    cleaned, = pose.clean(track)
+    scores = score_walk(cleaned)
+    assert scores.n_contacts == 16
+    assert scores.laws['narrow_base'].score is not None
+    for name in ('straight_feet', 'heel_away', 'iabh'):
+        result = scores.laws[name]
+        assert result.score is None and result.measurement is None
+        assert result.reason == 'feet not visible'
+
+
+def test_clean_rejects_offscreen_points_before_smoothing_but_keeps_image_edges():
+    track = synth_walk()
+    track.image[20:24, LEFT_FOOT_INDEX] = [(0, 1), (-0.01, 0.5), (1.01, 0.5), (1, 0)]
+
+    cleaned, = pose.clean(track)
+    for array in (cleaned.world, cleaned.image):
+        assert np.isnan(array[21:23, LEFT_FOOT_INDEX]).all()
+        assert np.isfinite(array[[20, 23], LEFT_FOOT_INDEX]).all()
+
+
 def test_short_gap_interpolates_with_actual_times_and_keeps_missing_landmarks():
     track = synth_walk()
     track.t[30] += 0.015

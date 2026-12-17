@@ -1,0 +1,40 @@
+"""Command-line entry point for the gait analyzer."""
+
+import argparse
+import sys
+from pathlib import Path
+
+from goata.analyze import analyze_video, format_readout
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="goata")
+    commands = parser.add_subparsers(dest="command", required=True)
+    analyze = commands.add_parser("analyze", help="Score walks in one or more videos")
+    analyze.add_argument("videos", metavar="VIDEO", type=Path, nargs="+")
+    analyze.add_argument("--show", action="store_true", help="Live readout preview (coming soon)")
+    analyze.add_argument("--source", choices=("recorded", "live"), default="recorded")
+    analyze.add_argument("--trusted", action="store_true", help="Create records for trusted labeling")
+    analyze.add_argument(
+        "--group", default="", metavar="G",
+        help="Public made-up code for a consenting walker, e.g. p01 (required with --trusted)",
+    )
+    analyze.add_argument("--dataset", type=Path, default=Path("dataset"))
+    analyze.add_argument("--private", type=Path, default=Path("private"))
+    analyze.add_argument("--models", type=Path, default=Path("models"))
+    args = parser.parse_args(argv)
+
+    for video in args.videos:
+        try:
+            records = analyze_video(
+                video, args.dataset, args.private, args.models,
+                source=args.source, trusted=args.trusted, group=args.group,
+            )
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        if not records:
+            print(f"No walk found in {video.name}")
+        for record in records:
+            print(format_readout(record))
+    return 0

@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from goata import pose
-from goata.track import LEFT_FOOT_INDEX, LEFT_HIP, N_LANDMARKS
+from goata.laws import score_walk
+from goata.track import LEFT_FOOT_INDEX, LEFT_HIP, LEFT_KNEE, N_LANDMARKS
 from tests.synth import synth_walk
 
 
@@ -21,11 +22,13 @@ def test_rotate_frame():
     np.testing.assert_array_equal(pose.rotate_frame(frame, 180), [[5, 4, 3], [2, 1, 0]])
     np.testing.assert_array_equal(pose.rotate_frame(frame, 0), frame)
     assert rotated.flags.c_contiguous
-    with pytest.raises(ValueError):
-        pose.rotate_frame(frame, 45)
+    for unsupported in (45, -180):
+        with pytest.raises(ValueError):
+            pose.rotate_frame(frame, unsupported)
 
 
-def test_read_frames_preserves_vfr_and_applies_display_rotation(monkeypatch):
+@pytest.mark.parametrize(('rotation', 'quarter_turns'), [(-90, -1), (-180, 2)])
+def test_read_frames_preserves_vfr_and_applies_display_rotation(monkeypatch, rotation, quarter_turns):
     rgb = np.arange(18, dtype=np.uint8).reshape(2, 3, 3)
     video = Path('portrait.MOV')
     stream = object()
@@ -40,7 +43,7 @@ def test_read_frames_preserves_vfr_and_applies_display_rotation(monkeypatch):
         for offset in (0, 29, 91):
             yield SimpleNamespace(
                 pts=start_pts + offset, time_base=Fraction(1, 1000),
-                rotation=-90, to_ndarray=to_ndarray,
+                rotation=rotation, to_ndarray=to_ndarray,
             )
 
     def open_video(path):
@@ -51,7 +54,7 @@ def test_read_frames_preserves_vfr_and_applies_display_rotation(monkeypatch):
     frames = list(pose.read_frames(video))
     np.testing.assert_array_equal([t for t, _ in frames], [0.0, 0.029, 0.091])
     for _, upright in frames:
-        np.testing.assert_array_equal(upright, np.rot90(rgb, -1))
+        np.testing.assert_array_equal(upright, np.rot90(rgb, quarter_turns))
         assert upright.dtype == np.uint8 and upright.flags.c_contiguous
 
 
@@ -188,6 +191,51 @@ def test_long_hip_gaps_split_and_short_pieces_drop():
     np.testing.assert_array_equal(first.t, track.t[3:90])
     np.testing.assert_array_equal(second.t, track.t[120:-60])
     assert first.duration >= 2.0 and second.duration >= 2.0
+
+
+def test_hip_gap_at_maximum_duration_is_interpolated():
+    track = synth_walk(n_steps=16, fps=60)
+    track.world[233:248, LEFT_HIP] = np.nan  # 15 frames, exactly 0.25 s.
+
+    cleaned, = pose.clean(track)
+    np.testing.assert_array_equal(cleaned.t, track.t)
+    assert np.isfinite(cleaned.world[:, LEFT_HIP]).all()
+
+
+def test_track_at_minimum_duration_is_kept():
+    track = synth_walk(fps=60).slice(62, 183)  # 120 intervals, exactly 2 s.
+
+    cleaned, = pose.clean(track)
+    np.testing.assert_array_equal(cleaned.t, track.t)
+
+
+@pytest.mark.parametrize(('center', 'edge'), [(59, 62), (62, 59)])
+def test_smoothing_includes_samples_at_both_window_edges(center, edge):
+    track = synth_walk(fps=60)
+    track.world[:, LEFT_KNEE, 0] = 0
+    track.world[edge, LEFT_KNEE, 0] = 0.07
+
+    cleaned, = pose.clean(track)
+    assert cleaned.world[center, LEFT_KNEE, 0] == pytest.approx(0.01)  # 7 samples.
+
+
+@pytest.mark.parametrize('first_missing', [False, True])
+def test_clean_selects_one_tracked_row_per_time_before_scoring(first_missing):
+    track = synth_walk(n_steps=16, fps=60)
+    track.t[31] = track.t[30]
+    if first_missing:
+        track.world[30, LEFT_HIP] = np.nan
+    source_times = track.t.copy()
+    source_world = track.world.copy()
+    retained = 31 if first_missing else 30
+    dropped = 30 if first_missing else 31
+
+    cleaned, = pose.clean(track, smooth_s=0)
+    assert score_walk(cleaned).n_contacts >= 4
+    np.testing.assert_array_equal(cleaned.t, np.delete(source_times, dropped))
+    np.testing.assert_array_equal(cleaned.world[30], source_world[retained])
+    np.testing.assert_array_equal(track.t, source_times)
+    np.testing.assert_array_equal(track.world, source_world)
 
 
 def test_no_person_or_brief_detection_produces_no_walk():

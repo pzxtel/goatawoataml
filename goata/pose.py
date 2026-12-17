@@ -57,7 +57,8 @@ def read_frames(video: Path) -> Iterator[tuple[float, np.ndarray]]:
                 else:
                     elapsed = frame.pts * frame.time_base - start_pts * start_base
                 rgb = frame.to_ndarray(format="rgb24")
-                yield float(elapsed), rotate_frame(rgb, frame.rotation)
+                rotation = frame.rotation
+                yield float(elapsed), rotate_frame(rgb, 180 if rotation == -180 else rotation)
             if start_pts is None:
                 raise ValueError("No decodable video frames")
     except (av.FFmpegError, OSError, IndexError, ValueError) as error:
@@ -113,10 +114,10 @@ def extract_raw(
     )
 
 
-def _smooth(t: np.ndarray, points: np.ndarray, window_s: float) -> np.ndarray:
+def _smooth(t: np.ndarray, points: np.ndarray, window_s: float, tolerance: float) -> np.ndarray:
     if window_s <= 0:
         return points
-    half = window_s / 2
+    half = window_s / 2 + tolerance
     start = np.searchsorted(t, t - half, side="left")
     stop = np.searchsorted(t, t + half, side="right")
     valid = np.isfinite(points)
@@ -136,17 +137,30 @@ def clean(
     min_len_s: float = 2.0,
 ) -> list[Track]:
     """Mask low-confidence points, bridge brief hip gaps, and smooth observed points."""
-    t = track.t
-    visible = np.isfinite(track.visibility) & (track.visibility >= min_vis)
+    if not len(track):
+        return []
+    t, visibility = track.t, track.visibility
+    visible = np.isfinite(visibility) & (visibility >= min_vis)
     world = np.where((visible & np.isfinite(track.world).all(axis=2))[:, :, None], track.world, np.nan)
     image = np.where((visible & np.isfinite(track.image).all(axis=2))[:, :, None], track.image, np.nan)
     missing = np.isnan(world[:, [LEFT_HIP, RIGHT_HIP], 0]).any(axis=1)
+    if np.any(t[1:] == t[:-1]):
+        # Prefer the first row with both hips tracked at each coincident timestamp.
+        order = np.lexsort((missing, t))
+        rows = order[np.r_[True, np.diff(t[order]) != 0]]
+        t, world, image, visibility, missing = (a[rows] for a in (t, world, image, visibility, missing))
+
+    # Allow roundoff in inclusive comparisons of elapsed video times.
+    tolerance = 4 * np.spacing(max(1.0, abs(float(t[0])), abs(float(t[-1]))))
     boundaries = np.flatnonzero(np.diff(missing, prepend=False, append=False))
     spans = []
     first = 0
     for start, stop in boundaries.reshape(-1, 2):
         # Measure the missing run up to the first recovered frame.
-        if start > 0 and stop < len(t) and t[start - 1] < t[stop] <= t[start] + max_gap_s:
+        if (
+            start > 0 and stop < len(t) and t[start - 1] < t[stop]
+            and t[stop] - t[start] <= max_gap_s + tolerance
+        ):
             weight = ((t[start:stop] - t[start - 1]) / (t[stop] - t[start - 1]))[:, None, None]
             for points in (world, image):
                 gap = points[start:stop]
@@ -159,14 +173,14 @@ def clean(
 
     pieces = []
     for start, stop in spans:
-        if start == stop or t[stop - 1] - t[start] < min_len_s:
+        if start == stop or t[stop - 1] - t[start] < min_len_s - tolerance:
             continue
         frames = slice(start, stop)
         piece_t = t[frames].copy()
         pieces.append(Track(
             piece_t,
-            _smooth(piece_t, world[frames], smooth_s),
-            _smooth(piece_t, image[frames], smooth_s),
-            track.visibility[frames].copy(),
+            _smooth(piece_t, world[frames], smooth_s, tolerance),
+            _smooth(piece_t, image[frames], smooth_s, tolerance),
+            visibility[frames].copy(),
         ))
     return pieces

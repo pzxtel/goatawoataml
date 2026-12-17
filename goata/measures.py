@@ -117,7 +117,11 @@ def knee_valgus_deg(ctx: MeasureContext) -> float | None:
         loading = np.zeros(len(ctx.track), bool)
         for contact in _contacts(ctx):
             if contact.foot == foot.name:
-                stop = np.searchsorted(ctx.track.t, contact.t + 0.15)
+                # Keep the end exclusive even when adding the time origin
+                # rounds the cutoff and its matching frame in opposite directions.
+                cutoff = contact.t + 0.15
+                tolerance = 4 * np.spacing(max(1.0, abs(cutoff)))
+                stop = np.searchsorted(ctx.track.t, cutoff - tolerance)
                 loading[contact.frame:stop] = True
         frames = loading & ctx.frames
         hip, knee, ankle = _points(ctx, frames, foot.hip, foot.knee, foot.ankle)

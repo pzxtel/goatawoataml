@@ -148,6 +148,18 @@ def test_loading_uses_elapsed_time_instead_of_nominal_fps():
     assert knee_valgus_deg(ctx) is None
 
 
+@pytest.mark.parametrize("offset", [0.0, 0.607])
+def test_loading_excludes_exact_150_ms_boundary_at_any_time_origin(offset):
+    tr = synth_walk(n_steps=16, fps=60)
+    tr.t += offset
+    ctx = ctx_for(tr)
+    for contact in ctx.contacts:
+        # At 60 fps the ninth following frame is exactly at the cutoff.
+        knee = lm.LEFT_KNEE if contact.foot == "left" else lm.RIGHT_KNEE
+        tr.world[contact.frame + 9, knee, 0] = 0
+    assert knee_valgus_deg(ctx) == pytest.approx(0, abs=1e-10)
+
+
 @pytest.mark.parametrize("measure", [contact_pitch_deg, step_width_ratio])
 def test_visibility_at_contacts_only(measure):
     ctx = ctx_for(synth_walk())

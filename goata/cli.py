@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from goata.analyze import analyze_video, format_readout
+from goata.label import run_label_tool
 from goata.preview import show_preview
 
 
@@ -23,7 +24,18 @@ def main(argv: list[str] | None = None) -> int:
     analyze.add_argument("--dataset", type=Path, default=Path("dataset"))
     analyze.add_argument("--private", type=Path, default=Path("private"))
     analyze.add_argument("--models", type=Path, default=Path("models"))
+    label = commands.add_parser("label", help="Review walks and save labels")
+    label.add_argument("dataset", metavar="DATASET", type=Path, nargs="?", default=Path("dataset"))
+    label.add_argument("--private", type=Path, default=Path("private"))
     args = parser.parse_args(argv)
+
+    if args.command == "label":
+        try:
+            run_label_tool(args.dataset, args.private)
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        return 0
 
     for video in args.videos:
         try:

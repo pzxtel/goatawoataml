@@ -1,3 +1,4 @@
+from queue import Queue
 from threading import Event
 
 import matplotlib.pyplot as plt
@@ -6,9 +7,10 @@ import pytest
 from matplotlib.backend_bases import KeyEvent, TimerBase
 
 from goata.cli import main
-from goata.label import LabelSession, _video_frames, label_queue, project
+from goata.label import LabelSession, _Playback, _skeleton, _video_frames, label_queue, project
 from goata.laws import score_walk
 from goata.record import link_video, load_record, new_record, save_record
+from goata.track import LEFT_WRIST
 from tests.synth import synth_walk
 
 
@@ -79,6 +81,43 @@ def test_projection(view, expected):
     assert out[0] == pytest.approx(expected)
 
 
+def test_front_display_matches_camera_and_side_and_top_face_right():
+    plt.switch_backend("Agg")
+    track = synth_walk()
+    # Left wrist is on the viewer's right and behind the walker.
+    track.world[0, LEFT_WRIST] = [.42, -.3, .25]
+    fig = plt.figure()
+    try:
+        draw, (pose, _) = _skeleton(fig, track, .02, .4)
+        for view, right in (("front", True), ("side", False), ("top", False), ("front", True)):
+            draw(0, view)
+            fig.canvas.draw()
+            wrist = pose.lines[1].get_xydata()[0]
+            x = pose.transData.transform(wrist)[0]
+            assert (x > pose.transAxes.transform([.5, .5])[0]) == right
+    finally:
+        plt.close(fig)
+
+
+def test_loop_keeps_last_skeleton_until_next_video_frame_arrives(monkeypatch):
+    track = synth_walk().slice(0, 2)
+    playback = _Playback(track, None)
+    playback.buffer = Queue()
+    playback.buffer.put("first")
+    playback.buffer.put("last")
+    now = 0.
+    monkeypatch.setattr("goata.label.monotonic", lambda: now)
+    assert playback.advance()
+    now = track.t[-1]
+    assert playback.advance()
+    now = playback.period + 1
+    assert not playback.advance()
+    assert (playback.index, playback.rgb) == (1, "last")
+    playback.buffer.put("first")
+    assert playback.advance()
+    assert (playback.index, playback.rgb) == (0, "first")
+
+
 def test_queue_unlabelled_trusted_first(tmp_path):
     for name, trust, overall in (
         ("a", "auto", "goata"), ("b", "trusted", "woata"), ("c", "auto", None),
@@ -136,10 +175,12 @@ def test_label_cli_missing_video_is_blind_then_reviews_auto(tmp_path, monkeypatc
             assert "paused" in _text(fig).lower() and "side" in _text(fig).lower()
             _press(fig, "g")
             _press(fig, "n")
+            _press(fig, "down")  # A queued event must not cancel save and next.
         else:
             assert "deg" in text and "ratio" in text and "no side/diagonal view" in text
             _press(fig, "w")
             _press(fig, "q")
+            _press(fig, "g")
 
     monkeypatch.setattr(plt, "show", review)
     assert main(["label"]) == 0

@@ -157,6 +157,9 @@ class _Playback:
             self.start = now - self.times[max(0, self.index)]
         elapsed = now - self.start
         if self.index == len(self.times) - 1 and elapsed >= self.period:
+            # Keep the displayed pair together while the decoder seeks to the start.
+            if self.buffer is not None and self.buffer.empty():
+                return False
             self.index, self.start, elapsed = -1, now, 0
         target = np.searchsorted(self.times, elapsed, side="right") - 1
         previous = self.index
@@ -273,6 +276,9 @@ def _skeleton(fig, track, x, width):
             half_width = (high - low) * aspect / 2
             ax.set_ylim(low, high)
             ax.set_xlim(-max(.65, half_width), max(.65, half_width))
+        # A front-facing walker's anatomical left appears on the viewer's right.
+        if ax.xaxis_inverted() != (view == "front"):
+            ax.xaxis.set_inverted(view == "front")
 
     return draw, (ax, timeline)
 
@@ -346,6 +352,8 @@ def _review(session: LabelSession, video: Path | None) -> str | None:
 
     def on_key(event):
         nonlocal action
+        if action:
+            return  # Ignore queued keys while the window is closing.
         action = session.handle_key(event.key)
         if action:
             plt.close(fig)

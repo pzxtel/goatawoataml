@@ -104,7 +104,7 @@ def extract_raw(
                 image.append(missing_image)
                 visibility.append(missing_visibility)
             if on_frame is not None:
-                on_frame(t, rgb, image_landmarks)
+                on_frame(t, rgb, None if image_landmarks is None else image_landmarks.copy())
 
     return Track(
         np.array(times, dtype=np.float64),
@@ -144,8 +144,8 @@ def clean(
     world = np.where((visible & np.isfinite(track.world).all(axis=2))[:, :, None], track.world, np.nan)
     image = np.where((visible & np.isfinite(track.image).all(axis=2))[:, :, None], track.image, np.nan)
     missing = np.isnan(world[:, [LEFT_HIP, RIGHT_HIP], 0]).any(axis=1)
-    if np.any(t[1:] == t[:-1]):
-        # Prefer the first row with both hips tracked at each coincident timestamp.
+    if np.any(t[1:] <= t[:-1]):
+        # Smoothing requires sorted times. Prefer a tracked row at each duplicate.
         order = np.lexsort((missing, t))
         rows = order[np.r_[True, np.diff(t[order]) != 0]]
         t, world, image, visibility, missing = (a[rows] for a in (t, world, image, visibility, missing))

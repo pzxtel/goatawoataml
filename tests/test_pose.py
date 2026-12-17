@@ -9,7 +9,7 @@ import pytest
 
 from goata import pose
 from goata.laws import score_walk
-from goata.track import LEFT_FOOT_INDEX, LEFT_HIP, LEFT_KNEE, N_LANDMARKS
+from goata.track import LEFT_FOOT_INDEX, LEFT_HIP, LEFT_KNEE, N_LANDMARKS, Track
 from tests.synth import synth_walk
 
 
@@ -112,7 +112,14 @@ def test_extract_raw_preserves_timestamps_and_missing_rows(monkeypatch):
         return nullcontext(SimpleNamespace(detect_for_video=detect))
 
     monkeypatch.setattr(pose.vision.PoseLandmarker, 'create_from_options', create)
-    raw = pose.extract_raw(Path('walk.mov'), model, lambda *args: previews.append(args))
+
+    def preview(t, frame, landmarks):
+        previews.append((t, frame, landmarks))
+        if landmarks is not None:
+            np.testing.assert_allclose(landmarks[1], [0.1, 0.2])
+            landmarks[:] = 999  # A preview may scale points to pixel coordinates.
+
+    raw = pose.extract_raw(Path('walk.mov'), model, preview)
     assert timestamps == [0, 1, 2, 41]
     assert raw.t.dtype == np.float64
     np.testing.assert_array_equal(raw.t, times)
@@ -127,7 +134,7 @@ def test_extract_raw_preserves_timestamps_and_missing_rows(monkeypatch):
     assert [t for t, _, _ in previews] == times
     assert all(frame is rgb for _, frame, _ in previews)
     assert previews[1][2] is None and previews[2][2] is None
-    np.testing.assert_array_equal(previews[0][2], raw.image[0])
+    assert (previews[0][2] == 999).all()
 
 
 def test_low_visibility_becomes_nan_without_changing_source():
@@ -236,6 +243,22 @@ def test_clean_selects_one_tracked_row_per_time_before_scoring(first_missing):
     np.testing.assert_array_equal(cleaned.world[30], source_world[retained])
     np.testing.assert_array_equal(track.t, source_times)
     np.testing.assert_array_equal(track.world, source_world)
+
+
+def test_clean_restores_time_order_before_smoothing_and_scoring():
+    track = synth_walk()
+    expected, = pose.clean(track)
+    order = np.arange(len(track))
+    order[[20, 30]] = order[[30, 20]]
+    order = np.insert(order, 50, 0)
+    shuffled = Track(
+        track.t[order], track.world[order], track.image[order], track.visibility[order],
+    )
+
+    actual, = pose.clean(shuffled)
+    np.testing.assert_array_equal(actual.t, expected.t)
+    np.testing.assert_array_equal(actual.world, expected.world)
+    assert score_walk(actual) == score_walk(expected)
 
 
 def test_no_person_or_brief_detection_produces_no_walk():

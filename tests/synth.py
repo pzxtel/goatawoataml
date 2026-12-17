@@ -3,7 +3,16 @@
 import numpy as np
 
 from goata import track as lm
+from goata.gait import body_frame, detect_events
+from goata.measures import MeasureContext
 from goata.track import Track
+
+
+def ctx_for(track: Track) -> MeasureContext:
+    """Allow all frames and detected contacts, independent of camera view."""
+    body = body_frame(track)
+    events = detect_events(track, body)
+    return MeasureContext(track, body, events, np.ones(len(track), bool), events.contacts.copy())
 
 
 def synth_walk(

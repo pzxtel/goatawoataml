@@ -8,6 +8,7 @@ from goata.analyze import analyze_video, format_readout
 from goata.cli import main
 from goata.laws import score_walk
 from goata.record import load_record, new_record, video_for
+from goata.track import LEFT_ANKLE
 from tests.synth import synth_walk
 
 
@@ -84,8 +85,14 @@ def test_trusted_analyze_writes_each_clean_stretch_and_private_link(mock_pose, t
         assert np.isfinite(saved.track.world[:, [23, 24]]).all()
 
 
-def test_cli_analyzes_multiple_videos_without_auto_links(mock_pose, tmp_path, capsys):
-    mock_pose(synth_walk(turn_to_yaw=90))
+def test_cli_analyzes_multiple_videos_without_auto_links(mock_pose, tmp_path, capsys, monkeypatch):
+    track = synth_walk(n_steps=18, turn_to_yaw=90)
+    track.world[:15] = np.nan
+    track.world[120:150] = np.nan
+    track.visibility[15:120, LEFT_ANKLE] = 0
+    mock_pose(track)
+    previews = []
+    monkeypatch.setattr("goata.cli.show_preview", lambda *args: previews.append(args))
     dataset = tmp_path / "ds"
     private = tmp_path / "priv"
 
@@ -96,13 +103,17 @@ def test_cli_analyzes_multiple_videos_without_auto_links(mock_pose, tmp_path, ca
     ]) == 0
     output = capsys.readouterr().out
     records = [load_record(dataset, path.stem) for path in dataset.glob("*.json")]
-    assert len(records) == 2
+    assert len(records) == 4
     for rec in records:
         assert f"Walk {rec.id[:8]} · " in output
         assert rec.meta["trust"] == "auto"
         assert rec.meta["source"] == "live"
         assert rec.meta["labels"]["laws"]
     assert not private.exists()
+    assert [video for video, _ in previews] == [tmp_path / "first.mov", tmp_path / "second.mov"]
+    for _, first in previews:
+        np.testing.assert_array_equal(first.t, track.t[15:120])
+        assert np.isnan(first.image[:, LEFT_ANKLE]).all()
 
 
 @pytest.mark.parametrize(("source", "trusted", "group", "error"), [

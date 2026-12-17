@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from goata.analyze import analyze_video, format_readout
+from goata.preview import show_preview
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -12,7 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     analyze = commands.add_parser("analyze", help="Score walks in one or more videos")
     analyze.add_argument("videos", metavar="VIDEO", type=Path, nargs="+")
-    analyze.add_argument("--show", action="store_true", help="Live readout preview (coming soon)")
+    analyze.add_argument("--show", action="store_true", help="Replay the first walk with live scores")
     analyze.add_argument("--source", choices=("recorded", "live"), default="recorded")
     analyze.add_argument("--trusted", action="store_true", help="Create records for trusted labeling")
     analyze.add_argument(
@@ -30,11 +31,13 @@ def main(argv: list[str] | None = None) -> int:
                 video, args.dataset, args.private, args.models,
                 source=args.source, trusted=args.trusted, group=args.group,
             )
+            if not records:
+                print(f"No walk found in {video.name}")
+            for record in records:
+                print(format_readout(record))
+            if args.show and records:
+                show_preview(video, records[0].track)
         except (OSError, ValueError) as error:
             print(error, file=sys.stderr)
             return 1
-        if not records:
-            print(f"No walk found in {video.name}")
-        for record in records:
-            print(format_readout(record))
     return 0

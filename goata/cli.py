@@ -27,7 +27,39 @@ def main(argv: list[str] | None = None) -> int:
     label = commands.add_parser("label", help="Review walks and save labels")
     label.add_argument("dataset", metavar="DATASET", type=Path, nargs="?", default=Path("dataset"))
     label.add_argument("--private", type=Path, default=Path("private"))
+    training = commands.add_parser("train", help="Train a model and compare it against the rules")
+    training.add_argument("dataset", metavar="DATASET", type=Path, nargs="?", default=Path("dataset"))
+    training.add_argument("--models", type=Path, default=Path("models"))
     args = parser.parse_args(argv)
+
+    if args.command == "train":
+        from goata.model import save_result, train
+        from goata.record import iter_metas
+
+        try:
+            result = train(list(iter_metas(args.dataset)))
+            save_result(result, args.models)
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        print(f"Eligible training walks: {result.n_train}")
+        if result.evaluation is not None:
+            evaluation = result.evaluation
+            print(
+                f"On {evaluation['n_heldout']} held-out trusted walks, "
+                f"model accuracy {evaluation['model_acc']:.1%}, "
+                f"rules accuracy {evaluation['rules_acc']:.1%}, "
+                f"rules coverage {evaluation['rules_coverage']:.1%}."
+            )
+        if result.message:
+            print(result.message)
+        if result.top_features:
+            print("Top features by training-set permutation importance")
+            for name, importance in result.top_features:
+                print(f"  {name}: {importance:.3f}")
+        if result.model is None and (args.models / "model.joblib").exists():
+            print("Kept the previously saved model and its report.")
+        return 0
 
     if args.command == "label":
         try:

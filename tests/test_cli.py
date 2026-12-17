@@ -134,6 +134,20 @@ def test_analyze_rejects_invalid_metadata(tmp_path, source, trusted, group, erro
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.parametrize("command", ["analyze", "train"])
+@pytest.mark.parametrize("relative", ["ds", "ds/child", "other/../ds/child"])
+def test_models_stay_outside_publishable_dataset(tmp_path, monkeypatch, capsys, command, relative):
+    def unexpected_download(directory):
+        pytest.fail("Model download started before checking paths")
+
+    monkeypatch.setattr("goata.analyze.ensure_model", unexpected_download)
+    dataset = tmp_path / "ds"
+    args = ["analyze", "clip.mov", "--dataset"] if command == "analyze" else ["train"]
+    assert main([*args, str(dataset), "--models", str(tmp_path / relative)]) == 1
+    assert "--models must be outside" in capsys.readouterr().err
+    assert not dataset.exists()
+
+
 @pytest.mark.parametrize("relative", ["ds", "ds/child", "other/../ds/child"])
 def test_trusted_rejects_private_directory_in_dataset(tmp_path, relative):
     dataset = tmp_path / "ds"

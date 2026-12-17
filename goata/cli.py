@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from goata.analyze import analyze_video, format_readout
+from goata.analyze import analyze_video, format_readout, validate_models_dir
 from goata.label import run_label_tool
 from goata.preview import show_preview
 
@@ -37,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
         from goata.record import iter_metas
 
         try:
+            validate_models_dir(args.models, args.dataset)
             result = train(list(iter_metas(args.dataset)))
             save_result(result, args.models)
         except (OSError, ValueError) as error:

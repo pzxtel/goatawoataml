@@ -24,6 +24,12 @@ def _resolved_directory(path: Path) -> Path:
     return path.resolve()
 
 
+def validate_models_dir(models_dir: Path, dataset: Path) -> None:
+    """Keep pose weights, trained models and reports out of walk records."""
+    if _resolved_directory(models_dir).is_relative_to(_resolved_directory(dataset)):
+        raise ValueError("--models must be outside the dataset directory")
+
+
 def analyze_video(
     video: Path,
     dataset: Path,
@@ -45,6 +51,7 @@ def analyze_video(
         if private.is_relative_to(dataset):
             raise ValueError("--private must be outside --dataset")
 
+    validate_models_dir(models_dir, dataset)
     trust = "trusted" if trusted else "auto"
     model = ensure_model(models_dir)
     try:

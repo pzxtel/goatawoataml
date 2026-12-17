@@ -1,0 +1,6 @@
+.venv/
+dataset/
+models/
+private/
+__pycache__/
+*.task

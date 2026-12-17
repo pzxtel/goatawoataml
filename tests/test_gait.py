@@ -71,6 +71,16 @@ def test_small_and_too_close_peaks_are_ignored():
     assert ev.contacts == [Contact(1, "left", tr.t[1])]
 
 
+def test_short_ankle_gap_does_not_reset_same_foot_event_spacing():
+    tr = synth_walk(n_steps=0, fps=30)
+    tr.world[[10, 16], lm.LEFT_ANKLE, 2] = [-0.1, -0.2]
+    tr.world[[10, 16], lm.RIGHT_ANKLE, 2] = [0.2, 0.1]
+    tr.world[13, [lm.LEFT_ANKLE, lm.RIGHT_ANKLE]] = np.nan
+    ev = detect_events(tr, body_frame(tr))
+    assert ev.contacts == [Contact(16, "left", tr.t[16])]
+    assert ev.toe_offs == [Contact(10, "right", tr.t[10])]
+
+
 def test_peaks_exactly_four_tenths_apart_survive_timestamp_roundoff():
     tr = synth_walk(n_steps=16, fps=30)
     tr.world[:, lm.LEFT_ANKLE, 2] = 0

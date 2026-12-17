@@ -55,6 +55,19 @@ def body_frame(track: Track) -> BodyFrame:
     return BodyFrame(forward=smooth(np.cross(hips, UP)), left=smooth(hips))
 
 
+def _event_frames(signal: np.ndarray, distance: float) -> np.ndarray:
+    """Measure prominence within each visible stretch, spacing across the track."""
+    finite = np.isfinite(signal)
+    # Only genuine local peaks compete for spacing. Filling gaps in the
+    # original signal would create artificial peaks at dropout boundaries.
+    candidates = np.full(len(signal), -np.inf)
+    edges = np.diff(finite, prepend=False, append=False)
+    for start, stop in np.flatnonzero(edges).reshape(-1, 2):
+        peaks, _ = find_peaks(signal[start:stop], prominence=0.05)
+        candidates[start + peaks] = signal[start + peaks]
+    return find_peaks(candidates, distance=distance)[0]
+
+
 def detect_events(track: Track, body: BodyFrame) -> GaitEvents:
     """Find Zeni peaks and troughs in each ankle's fore-aft displacement."""
     events = GaitEvents([], [])
@@ -65,15 +78,9 @@ def detect_events(track: Track, body: BodyFrame) -> GaitEvents:
     distance = max(1, _frames(0.4, track.fps))
     for foot, ankle in (("left", LEFT_ANKLE), ("right", RIGHT_ANKLE)):
         signal = np.sum((track.world[:, ankle] - mid_hip) * body.forward, axis=1)
-        # Run peak detection separately on each finite interval so neither
-        # neighbours nor prominence can come from across a gap.
-        edges = np.diff(np.isfinite(signal), prepend=False, append=False)
-        for start, stop in np.flatnonzero(edges).reshape(-1, 2):
-            segment = signal[start:stop]
-            for values, output in ((segment, events.contacts), (-segment, events.toe_offs)):
-                peaks, _ = find_peaks(values, distance=distance, prominence=0.05)
-                for frame in start + peaks:
-                    output.append(Contact(int(frame), foot, float(track.t[frame])))
+        for values, output in ((signal, events.contacts), (-signal, events.toe_offs)):
+            for frame in _event_frames(values, distance):
+                output.append(Contact(int(frame), foot, float(track.t[frame])))
 
     events.contacts.sort(key=lambda c: c.frame)
     events.toe_offs.sort(key=lambda c: c.frame)

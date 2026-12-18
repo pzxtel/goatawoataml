@@ -30,7 +30,21 @@ def main(argv: list[str] | None = None) -> int:
     training = commands.add_parser("train", help="Train a model and compare it against the rules")
     training.add_argument("dataset", metavar="DATASET", type=Path, nargs="?", default=Path("dataset"))
     training.add_argument("--models", type=Path, default=Path("models"))
+    report = commands.add_parser("report", help="Show dataset coverage and calibration results")
+    report.add_argument("dataset", metavar="DATASET", type=Path, nargs="?", default=Path("dataset"))
+    report.add_argument("--models", type=Path, default=Path("models"))
     args = parser.parse_args(argv)
+
+    if args.command == "report":
+        from goata.record import iter_metas
+        from goata.report import build_report
+
+        try:
+            print(build_report(list(iter_metas(args.dataset)), args.models))
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        return 0
 
     if args.command == "train":
         from goata.model import save_result, train

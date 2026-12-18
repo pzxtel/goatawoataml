@@ -71,8 +71,8 @@ mean the same thing and the model trained on one applies to the other.
 - **Pose model:** MediaPipe Tasks Vision for iOS, Pose Landmarker **full** model (same model
   as the PC; Apache-2.0), in live-stream mode. The `.task` file is fetched at build time, not
   committed (`*.task` is git-ignored).
-- **Device** *(owner's)*: iPhone 17 Pro on iOS 27.2.1. The app is built and checked for this
-  phone only; the deployment target is the lowest version MediaPipe supports.
+- **Devices** *(owner's decision)*: any iPhone and iOS version that MediaPipe Tasks Vision
+  supports, not only the owner's iPhone 17 Pro on iOS 27.2.1. See "Devices and iOS updates".
 - **Frame rate:** heel timing needs about 15 fps or more of pose results. Target 30.
 - **Repo guardrails (AGENTS.md) still hold:** `goata/laws.py` is the single source of truth for
   thresholds, view lists and the experimental flag; any change bumps `RULES_VERSION` and
@@ -137,8 +137,15 @@ A line-by-line port of the Python path from raw skeleton to scores:
 
 Parity rules:
 
-- Use `Double` for all arithmetic. Where numpy computes in float32 (arrays from MediaPipe are
-  float32), the port reproduces it exactly when the fixtures show it matters.
+- **One precision** *(designer's call)*: today numpy scores a float32 skeleton (real MediaPipe
+  data) partly in float32 (body axes, event signals) and a float64 skeleton (the synthetic
+  fixtures) in float64, and `measures._roundoff` depends on the array's type. Copying that in
+  Swift would mean two code paths. Instead, Stage 2 changes Python so `score_walk` always
+  computes in float64 and `_roundoff` is a fixed `8 × float32 epsilon` (landmarks carry
+  float32 precision). `clean` still returns float32-rounded skeletons, as today, so what is
+  saved is exactly what was scored. Swift then uses `Double` throughout and rounds through
+  `Float` only where `clean` stores its output. This changes real-data scores in the last
+  digits, so it is part of rules version 2.
 - scipy's `find_peaks` (with `prominence` and with `distance`) and `convolve1d`
   (`mode="constant"`) are ported with their exact semantics, including flat peaks and the
   height-priority order in which `distance` removes peaks.
@@ -156,6 +163,17 @@ is "feet not visible" or "body not visible" (`_FOOT_LAWS`), and the module const
 `tests/test_golden.py` fails if `laws.json` is stale. A threshold change therefore needs no
 Swift edit, only the usual regenerate. Which Swift measurement function a law uses is matched
 by law name; an unknown name in `laws.json` is an error, not a skip.
+
+### Rules version 2
+
+Two scoring changes ship together as `RULES_VERSION = "2"`, with the fixtures regenerated:
+
+- The precision change above.
+- **Frame-rate gate** *(designer's call, needed for older phones)*: a new `MIN_FPS = 15` in
+  `laws.py`. When a walk's frame rate (`Track.fps`) is below it, every law reports
+  `can't tell` with reason `"frame rate too low"`, checked right after the view gate. Heel
+  timing is meaningless below that rate, and guessing is an anti-goal. PC videos at 30 or
+  60 fps are unaffected.
 
 ### Golden fixtures
 
@@ -269,7 +287,7 @@ The README gets a short "phone records" section. `goata label` already works wit
 
 ### Build and install
 
-- `.github/workflows/ios.yml`, on push to the Stage 2 branch and on manual dispatch:
+- `.github/workflows/ios.yml`, on push to the Stage 2 branch, on manual dispatch and monthly:
   1. `swift test` for GoataCore (Linux runner; cheap).
   2. On a macOS runner: generate the project with XcodeGen, add MediaPipe, download the full
      pose model into the app bundle, `xcodebuild archive` with code signing off, package
@@ -278,6 +296,33 @@ The README gets a short "phone records" section. `goata label` already works wit
   `swift test` in `ios/GoataCore` on Windows.
 - Install: download the `.ipa` artifact and sideload it with AltStore (or Sideloadly) using
   the owner's Apple ID. README documents the steps, Developer Mode, and the 7-day refresh.
+
+### Devices and iOS updates
+
+- **One build for every iPhone.** The CI produces one arm64 `.ipa`. Its deployment target is
+  the minimum iOS version of the pinned MediaPipe Tasks Vision release (recorded in
+  `project.yml`). Everything the app uses exists on every such iPhone: the back camera at
+  30 fps, Core Motion gravity, and MediaPipe's GPU delegate, with the CPU delegate as fallback
+  if the GPU delegate fails to start.
+- **Slower phones.** The screen shows the measured pose rate. Below 15 fps it says the phone
+  is too slow for heel timing, and the frame-rate gate makes every law `can't tell` rather
+  than guess. Those walks are still saved (their `fps` is in the record).
+- **Screen sizes and orientation.** The layout adapts to any iPhone size, portrait or
+  landscape, and the levelling uses the current interface orientation.
+- **Only the owner's iPhone 17 Pro is checked by hand.** Other models are supported by
+  design, not by testing.
+- **When iOS updates:**
+  - The installed app keeps working. It uses only long-stable APIs (camera, Core Motion,
+    files), and an app built against an older SDK runs on newer iOS.
+  - The 7-day signature is unaffected by updates. The real risk is AltStore or Sideloadly
+    lagging a major iOS release by days or weeks. The app keeps running until its signature
+    expires; keep the signer updated, and if it is broken, wait for its fix.
+  - After a major iOS update, re-run the short manual acceptance list below.
+- **When the build tools change:** the workflow pins the macOS runner image and the Xcode
+  version, and the Podfile lock pins MediaPipe. GitHub retires old runner images over time, so
+  a **monthly scheduled build** catches breakage before a fix is urgent; the fix is bumping the
+  pins. Upgrading MediaPipe is a deliberate change, because a new model release can move the
+  landmarks.
 
 ### Tests
 

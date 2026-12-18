@@ -71,10 +71,19 @@ mean the same thing and the model trained on one applies to the other.
 - **Pose model:** MediaPipe Tasks Vision for iOS, Pose Landmarker **full** model (same model
   as the PC; Apache-2.0), in live-stream mode. The `.task` file is fetched at build time, not
   committed (`*.task` is git-ignored).
+- **Device** *(owner's)*: iPhone 17 Pro on iOS 27.2.1. The app is built and checked for this
+  phone only; the deployment target is the lowest version MediaPipe supports.
 - **Frame rate:** heel timing needs about 15 fps or more of pose results. Target 30.
 - **Repo guardrails (AGENTS.md) still hold:** `goata/laws.py` is the single source of truth for
   thresholds, view lists and the experimental flag; any change bumps `RULES_VERSION` and
   regenerates the golden fixtures.
+- **Rules version covers every scoring constant** *(designer's call)*: thresholds live in
+  `laws.py`, but some constants that change scores live elsewhere (`pose.clean` defaults,
+  view-angle cut-offs in `views.py`, event windows and prominence in `gait.py`, the
+  knee-loading window in `measures.py`). They stay where they are and are copied into Swift
+  as they are; the new raw fixtures catch drift. Stage 2 adds one line to AGENTS.md: **any
+  change that alters golden-fixture output bumps `RULES_VERSION`**, not only changes to
+  `laws.py`.
 
 ## Approaches considered
 
@@ -82,6 +91,11 @@ mean the same thing and the model trained on one applies to the other.
   Safari would be free and easy to debug, but the Meta glasses toolkit is native-only
   (`meta-wearables-dat-ios`), so Stage 3 would need the scoring ported twice. Android was
   easier to develop for but needs a second phone.
+- **Phone tilt** *(owner's decision)*: MediaPipe world landmarks follow the camera's axes, not
+  gravity, so a tilted phone tilts the skeleton, and narrow-band laws (tail back, level
+  columns) shift by tens of points. Options were: straighten each skeleton with the phone's
+  motion sensor (**chosen**); refuse to score tilt-sensitive laws when the phone isn't level;
+  or require a tripod. See "Levelling" below.
 - **Where the port is tested** *(owner's decision)*:
   - **A. Scoring as a standalone Swift package, tested on the Windows PC against the golden
     fixtures; only the camera app is built in the cloud.** Chosen. Most bugs will be in the
@@ -135,7 +149,8 @@ Parity rules:
 
 `laws.py` remains the only place thresholds live. `tests/make_golden.py` additionally writes
 `tests/fixtures/golden/laws.json`: `RULES_VERSION`, each law's name, label, goata/woata
-thresholds, views, step-based and experimental flags, unit, and the module constants
+thresholds, views, step-based and experimental flags, unit, whether its missing-data reason
+is "feet not visible" or "body not visible" (`_FOOT_LAWS`), and the module constants
 (`MIN_CONTACTS`, `MIN_CONTACTS_PER_FOOT`, `MIN_FRAME_LAW_SECONDS`, `MIN_VIEW_SECONDS`,
 `MIN_OVERALL_LAWS`, the label cut-offs). The app bundles that file and GoataCore reads it.
 `tests/test_golden.py` fails if `laws.json` is stale. A threshold change therefore needs no
@@ -164,7 +179,7 @@ by law name; an unknown name in `laws.json` is an error, not a skip.
 1. Back camera at 30 fps (`AVCaptureSession`), any orientation. Each frame goes to MediaPipe
    Pose Landmarker in live-stream mode with `num_poses = 1`; timestamps come from the camera
    frame's presentation time, in seconds from the session start.
-2. Each result is appended to a **raw buffer** (t, 33 world points, 33 image points, 33
+2. Each result's world landmarks are **levelled** (below), then appended to a **raw buffer** (t, 33 world points, 33 image points, 33
    visibilities). A frame with no person is appended as missing (NaN), as on the PC.
 3. **A walk** starts at the first frame with both hips tracked. It **ends** when the hips have
    been missing for longer than `clean`'s gap limit (0.25 s), or the app goes to the
@@ -181,6 +196,28 @@ by law name; an unknown name in `laws.json` is an error, not a skip.
 *(Designer's call)* The readout rescoring covers the whole walk so far.
 shortcut: rescoring is O(walk length) every second; cap it to a trailing window if long walks
 lag.
+
+### Levelling
+
+MediaPipe's world landmarks use the camera's axes: "up" in the skeleton is "up" on the
+screen, not up in the room. The app corrects this before anything else sees the skeleton:
+
+- Core Motion gives the gravity direction at each camera frame (device motion, sampled at
+  least as fast as the camera; use the sample nearest the frame time).
+- The app expresses gravity in the world-landmark frame for the image orientation it passed to
+  MediaPipe (x right, y down, z away from the camera).
+- Each frame's 33 world points are rotated by the **smallest rotation that takes that gravity
+  vector to +y** (straight down). That removes roll and pitch only; it adds no turn about the
+  vertical, so "facing the camera" keeps its meaning for the view classification.
+- Image landmarks, visibility and timestamps are not changed.
+- The rotation is a pure function in GoataCore (gravity vector and points in, points out), unit
+  tested on Windows. Mapping device axes to the camera frame for each interface orientation is
+  app code, checked on the phone.
+- Records store the levelled world points. Their `y` is then true down, which is what the PC
+  assumes of tripod footage, and re-scoring a live record on the PC gives the live scores. No
+  new record field, no change to Python scoring, no rules-version bump.
+- A frame with no gravity sample yet (sensor still starting) is recorded as missing rather
+  than scored unlevelled.
 
 ### The screen
 
@@ -255,7 +292,11 @@ The README gets a short "phone records" section. `goata label` already works wit
      steps" to scores.
   3. Walking out of frame saves a record; the counter goes up.
   4. The records copied to the PC pass `goata report`, and `goata label` opens them.
-  5. The app keeps 15 fps or more of pose results (shown in a debug line or measured from the
+  5. **Tilt check:** the same walk filmed with the phone held level and then rolled about 10°
+     gives level-columns and tail-back scores within a few points of each other. Without
+     levelling they would differ by tens of points; if they still do, the levelling or the
+     axis mapping is wrong.
+  6. The app keeps 15 fps or more of pose results (shown in a debug line or measured from the
      saved `fps`).
 
 ## Left to the builder
@@ -283,5 +324,10 @@ The README gets a short "phone records" section. `goata label` already works wit
 - **No debugger:** crashes on the phone are seen only through iOS crash logs (Settings ›
   Privacy › Analytics), which the owner may have to copy out. Keep the app small.
 - **Handheld camera:** the views come from the walker's orientation relative to the camera, so
-  following the walker by turning the phone changes the view, correctly. Shaking doesn't
-  affect world landmarks but may affect tracking quality.
+  following the walker by turning the phone changes the view, correctly. Levelling removes
+  tilt, but shaking still degrades tracking, and fast motion between the gravity sample and
+  the frame leaves a small residual tilt.
+- **Levelling rests on an assumption:** that MediaPipe's world landmarks follow the camera's
+  axes. The tilt check in acceptance confirms it on the phone before live data is trusted.
+- **Sideloading on iOS 27.2.1** with AltStore or Sideloadly isn't verified yet. If one fails,
+  try the other's current release, still with a free Apple ID.

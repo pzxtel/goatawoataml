@@ -27,7 +27,7 @@ def test_rotate_frame():
             pose.rotate_frame(frame, unsupported)
 
 
-@pytest.mark.parametrize(('rotation', 'quarter_turns'), [(-90, -1), (-180, 2)])
+@pytest.mark.parametrize(('rotation', 'quarter_turns'), [(-90, -1), (-180, 2), (45, None)])
 def test_read_frames_preserves_vfr_and_applies_display_rotation(monkeypatch, rotation, quarter_turns):
     rgb = np.arange(18, dtype=np.uint8).reshape(2, 3, 3)
     video = Path('portrait.MOV')
@@ -51,6 +51,10 @@ def test_read_frames_preserves_vfr_and_applies_display_rotation(monkeypatch, rot
         return nullcontext(SimpleNamespace(streams=SimpleNamespace(video=[stream]), decode=decode))
 
     monkeypatch.setattr(pose.av, 'open', open_video)
+    if quarter_turns is None:
+        with pytest.raises(ValueError, match="Unsupported display rotation: 45"):
+            list(pose.read_frames(video))
+        return
     frames = list(pose.read_frames(video))
     np.testing.assert_array_equal([t for t, _ in frames], [0.0, 0.029, 0.091])
     for _, upright in frames:
@@ -63,6 +67,11 @@ def test_unreadable_video_suggests_h264(tmp_path):
     video.write_bytes(b'not a video')
     with pytest.raises(ValueError, match=r"Can't read broken\.MOV: re-export it as H\.264"):
         list(pose.read_frames(video))
+
+
+def test_missing_video_reports_path_without_h264_guidance(tmp_path):
+    with pytest.raises(FileNotFoundError, match="missing.mov"):
+        list(pose.read_frames(tmp_path / "missing.mov"))
 
 
 def test_ensure_model_retries_failed_download_and_reuses_cache(monkeypatch, tmp_path):

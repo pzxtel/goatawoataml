@@ -33,10 +33,14 @@ def ensure_model(models_dir: Path) -> Path:
     return model
 
 
+class _UnsupportedRotation(ValueError):
+    pass
+
+
 def rotate_frame(img: np.ndarray, degrees: int) -> np.ndarray:
     """Apply the counterclockwise display rotation used by PyAV."""
     if degrees not in (0, 90, 180, 270, -90):
-        raise ValueError(f"Unsupported display rotation: {degrees}")
+        raise _UnsupportedRotation(f"Unsupported display rotation: {degrees}")
     return np.ascontiguousarray(np.rot90(img, degrees // 90))
 
 
@@ -61,6 +65,10 @@ def read_frames(video: Path) -> Iterator[tuple[float, np.ndarray]]:
                 yield float(elapsed), rotate_frame(rgb, 180 if rotation == -180 else rotation)
             if start_pts is None:
                 raise ValueError("No decodable video frames")
+    except FileNotFoundError:
+        raise
+    except _UnsupportedRotation as error:
+        raise ValueError(f"Can't read {video.name}: {error}") from error
     except (av.FFmpegError, OSError, IndexError, ValueError) as error:
         raise ValueError(
             f"Can't read {video.name}: re-export it as H.264 "

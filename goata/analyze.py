@@ -10,7 +10,7 @@ from goata.pose import clean, ensure_model, extract_raw
 from goata.record import WalkRecord, link_video, new_record, save_record
 
 
-def _resolved_directory(path: Path) -> Path:
+def _resolved_path(path: Path) -> Path:
     if os.name == "nt":
         path = path.absolute()
         # Win32 aliases extended drive paths and trailing dots before creation.
@@ -26,7 +26,7 @@ def _resolved_directory(path: Path) -> Path:
 
 def validate_models_dir(models_dir: Path, dataset: Path) -> None:
     """Keep pose weights, trained models and reports out of walk records."""
-    if _resolved_directory(models_dir).is_relative_to(_resolved_directory(dataset)):
+    if _resolved_path(models_dir).is_relative_to(_resolved_path(dataset)):
         raise ValueError("--models must be outside the dataset directory")
 
 
@@ -46,12 +46,17 @@ def analyze_video(
     if group and not re.fullmatch(r"[A-Za-z0-9_-]+", group):
         raise ValueError("--group must use only letters, digits, hyphens and underscores")
     if trusted:
-        dataset = _resolved_directory(dataset)
-        private = _resolved_directory(private)
+        dataset = _resolved_path(dataset)
+        private = _resolved_path(private)
         if private.is_relative_to(dataset):
             raise ValueError("--private must be outside --dataset")
 
     validate_models_dir(models_dir, dataset)
+    if not video.is_file():
+        raise FileNotFoundError(f"Video file not found: {video}")
+    if _resolved_path(video).is_relative_to(_resolved_path(dataset)):
+        raise ValueError(f"Keep source videos outside the dataset directory: {video}")
+
     trust = "trusted" if trusted else "auto"
     model = ensure_model(models_dir)
     try:

@@ -84,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
+    failed = False
     for video in args.videos:
         try:
             records = analyze_video(
@@ -98,5 +99,5 @@ def main(argv: list[str] | None = None) -> int:
                 show_preview(video, records[0].track)
         except (OSError, ValueError) as error:
             print(error, file=sys.stderr)
-            return 1
-    return 0
+            failed = True
+    return int(failed)

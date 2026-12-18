@@ -39,16 +39,25 @@ If an iPhone clip fails to decode, choose **Most Compatible** under
 
 ```powershell
 uv run goata analyze walk.mov
-uv run goata analyze owner-walk-1.mov owner-walk-2.mov --trusted --group p01
-uv run goata analyze guest-walk-1.mov guest-walk-2.mov --trusted --group p02
 uv run goata analyze walk.mov --show
 ```
 
 Use a made-up group code per consenting walker and reuse it for their clips. The
-code is public dataset metadata. Replace the example filenames with your own paths.
+code is public dataset metadata. Supply `--group` whenever you use `--trusted`.
+Replace the example filenames with your own paths.
+
+If you will label the trusted walks yourself, redirect the rule readout to
+`$null` in PowerShell and leave off `--show`. Errors still appear on the console.
+
+```powershell
+uv run goata analyze owner-walk-1.mov owner-walk-2.mov --trusted --group p01 > $null
+uv run goata analyze guest-walk-1.mov guest-walk-2.mov --trusted --group p02 > $null
+```
 
 `analyze` prints a readout and saves one record per continuous cleaned tracking
 stretch. A long loss of tracking can split a clip into several records.
+The command continues to later clips if one fails and exits with an error status
+after the batch. Check which records were saved before retrying a failed clip.
 `--show` replays the first cleaned stretch of each clip with a skeleton overlay
 and scores that update as it plays. The preview runs on screen only. Press **Q**
 to close it.
@@ -109,6 +118,11 @@ model report from `models/`. Those model results describe the run that produced
 them. If training cannot fit a new model, it keeps any previously saved model
 and report.
 
+After changing the rules version, re-analyze the original clips into a fresh
+directory with `analyze --dataset` and pass that directory to `label`, `train`,
+and `report`. Label the trusted set again before training. Keep the earlier
+dataset if you want to compare the results.
+
 ## Walk records and privacy
 
 `dataset/` is published as-is, including skeleton tracks, metadata and any group
@@ -121,7 +135,7 @@ codes. Each walk has a random ID shared by two files.
   and labels.
 
 Records contain no video, pixels, face images, source filenames, video paths or
-capture dates. Original clips stay where you put them. Trusted video paths live
+capture dates. Keep original clips outside `dataset/`. Trusted video paths live
 only in the Git-ignored `private/videos.json`, outside the dataset. The tool
 never identifies, matches or re-identifies people.
 

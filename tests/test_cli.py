@@ -55,8 +55,10 @@ def test_no_walk_found(mock_pose, tmp_path, capsys, brief):
     track.world[20 if brief else 0:] = np.nan
     mock_pose(track)
     dataset = tmp_path / "ds"
+    video = tmp_path / "clip.mp4"
+    video.touch()
 
-    assert main(["analyze", str(tmp_path / "clip.mp4"), "--dataset", str(dataset)]) == 0
+    assert main(["analyze", str(video), "--dataset", str(dataset)]) == 0
     assert capsys.readouterr().out == "No walk found in clip.mp4\n"
     assert not list(dataset.glob("*"))
 
@@ -66,9 +68,9 @@ def test_trusted_analyze_writes_each_clean_stretch_and_private_link(mock_pose, t
     track.world[120:150] = np.nan
     mock_pose(track)
     video = tmp_path / "clip.mov"
+    video.touch()
     dataset = tmp_path / "ds"
     private = tmp_path / "priv"
-
     records = analyze_video(video, dataset, private, tmp_path, trusted=True, group="p01")
 
     assert [(rec.track.t[0], rec.track.t[-1]) for rec in records] == [
@@ -95,6 +97,8 @@ def test_cli_analyzes_multiple_videos_without_auto_links(mock_pose, tmp_path, ca
     monkeypatch.setattr("goata.cli.show_preview", lambda *args: previews.append(args))
     dataset = tmp_path / "ds"
     private = tmp_path / "priv"
+    for name in ("first.mov", "second.mov"):
+        (tmp_path / name).touch()
 
     assert main([
         "analyze", str(tmp_path / "first.mov"), str(tmp_path / "second.mov"),
@@ -198,13 +202,17 @@ def test_cli_reports_decode_error_without_traceback(monkeypatch, tmp_path, capsy
     monkeypatch.setattr("goata.analyze.ensure_model", lambda directory: directory / "m.task")
     monkeypatch.setattr("goata.analyze.extract_raw", cannot_decode)
 
-    assert main(["analyze", str(tmp_path / "clip.mov")]) != 0
+    video = tmp_path / "clip.mov"
+    video.touch()
+    assert main(["analyze", str(video)]) != 0
     assert capsys.readouterr().err == "Can't read clip.mov: re-export it as H.264\n"
 
 
 def test_cli_reports_cached_model_failure_without_traceback(tmp_path, capsys):
     (tmp_path / "pose_landmarker_full.task").touch()
-    assert main(["analyze", str(tmp_path / "clip.mov"), "--models", str(tmp_path)]) != 0
+    video = tmp_path / "clip.mov"
+    video.touch()
+    assert main(["analyze", str(video), "--models", str(tmp_path)]) != 0
     assert "pose_landmarker_full.task" in capsys.readouterr().err
 
 
@@ -213,13 +221,63 @@ def test_trusted_link_failure_leaves_no_orphan_record(mock_pose, tmp_path, capsy
     dataset = tmp_path / "ds"
     private = tmp_path / "priv"
     private.write_text("not a directory")
+    video = tmp_path / "clip.mov"
+    video.touch()
 
     assert main([
-        "analyze", str(tmp_path / "clip.mov"), "--trusted", "--group", "walk-01_a",
+        "analyze", str(video), "--trusted", "--group", "walk-01_a",
         "--dataset", str(dataset), "--private", str(private),
     ]) != 0
     assert "priv" in capsys.readouterr().err
     assert not list(dataset.glob("*"))
+
+
+def test_cli_processes_other_videos_after_decode_failure(mock_pose, monkeypatch, tmp_path, capsys):
+    videos = [tmp_path / name for name in ("first.mov", "broken.mov", "last.mov")]
+    for video in videos:
+        video.touch()
+    dataset, private = tmp_path / "ds", tmp_path / "private"
+    track = synth_walk()
+    mock_pose(track)
+
+    def extract(video, model):
+        if video == videos[1]:
+            raise ValueError(f"Can't read {video.name}")
+        return track
+
+    monkeypatch.setattr("goata.analyze.extract_raw", extract)
+    assert main([
+        "analyze", *map(str, videos), "--trusted", "--group", "p01",
+        "--dataset", str(dataset), "--private", str(private),
+    ]) == 1
+    result = capsys.readouterr()
+    assert result.out.count("Walk ") == 2
+    assert result.err == "Can't read broken.mov\n"
+    assert {video_for(private, path.stem) for path in dataset.glob("*.json")} == {
+        videos[0].resolve(), videos[2].resolve(),
+    }
+
+
+@pytest.mark.parametrize("location", ["missing", "directory", "inside dataset"])
+def test_cli_rejects_invalid_video_path_without_model_work(monkeypatch, tmp_path, capsys, location):
+    def unexpected_download(directory):
+        pytest.fail("Model work started for an invalid video input")
+
+    monkeypatch.setattr("goata.analyze.ensure_model", unexpected_download)
+    dataset = tmp_path / "ds"
+    video = tmp_path / "walk.mov"
+    if location == "directory":
+        video.mkdir()
+    elif location == "inside dataset":
+        dataset.mkdir()
+        video = dataset / video.name
+        video.touch()
+
+    assert main(["analyze", str(video), "--dataset", str(dataset)]) == 1
+    error = capsys.readouterr().err
+    expected = "outside the dataset directory" if location == "inside dataset" else "Video file not found"
+    assert expected in error and "H.264" not in error
+    assert not list(dataset.glob("*.json"))
 
 
 def test_analyze_group_help_describes_public_codes(capsys):

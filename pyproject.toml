@@ -1,0 +1,31 @@
+[project]
+name = "goata"
+version = "0.1.0"
+description = "Analyze walking gait from MediaPipe pose landmarks"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "av>=19.1.0",
+    "matplotlib>=3.11.2",
+    "mediapipe>=1.4.0",
+    "numpy>=2.5.5",
+    "scikit-learn>=1.10.0",
+    "scipy>=1.18.1",
+]
+
+[project.scripts]
+goata = "goata.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

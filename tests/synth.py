@@ -1,0 +1,113 @@
+"""Deterministic walking skeletons with known geometry."""
+
+import numpy as np
+
+from goata import track as lm
+from goata.gait import body_frame, detect_events
+from goata.measures import MeasureContext
+from goata.track import Track
+
+
+def ctx_for(track: Track) -> MeasureContext:
+    """Allow all frames and detected contacts, independent of camera view."""
+    body = body_frame(track)
+    events = detect_events(track, body)
+    return MeasureContext(track, body, events, np.ones(len(track), bool), events.contacts.copy())
+
+
+def synth_walk(
+    n_steps=8,
+    fps=30.0,
+    yaw_deg=0.0,
+    toe_out_deg=0.0,
+    step_width=0.10,
+    valgus_deg=0.0,
+    trunk_lean_deg=5.0,
+    contact_pitch_deg=5.0,
+    shoulder_tilt_deg=0.0,
+    arm_sync=True,
+    head_bob=0.0,
+    ankle_drop=0.0,
+    turn_to_yaw=None,
+) -> Track:
+    """Alternate contacts at two steps per second, with half-second rests."""
+    walk_time = n_steps * 0.5
+    frames = np.arange(round((walk_time + 1.0) * fps))
+    t = frames / fps
+    walking = (t >= 0.5) & (t < 0.5 + walk_time)
+
+    # Centre each contact in its half-second step. Snap peaks to frames so
+    # a contact between samples never turns into two equally high points.
+    contacts = 0.25 + 0.5 * np.arange(n_steps)
+    knots = np.r_[0.0, contacts, walk_time]
+    # Round half frames consistently, avoiding 16/14-frame steps at 30 fps.
+    knot_frames = np.floor((knots + 0.5) * fps + 0.5)
+    phase = np.interp(frames, knot_frames, knots)
+    swing = np.where(walking, np.sin(2 * np.pi * phase), 0.0)
+
+    body = np.zeros((len(t), lm.N_LANDMARKS, 3))
+
+    def place(index, forward, left, up):
+        body[:, index, 0] = forward
+        body[:, index, 1] = left
+        body[:, index, 2] = up
+
+    lean = np.radians(trunk_lean_deg)
+    tilt = np.radians(shoulder_tilt_deg)
+    toe_out = np.radians(toe_out_deg)
+    bob = np.where(walking, head_bob * np.sin(4 * np.pi * t), 0.0)
+
+    def trunk(index, forward, left, up, lift=0.0):
+        place(
+            index,
+            forward * np.cos(lean) + up * np.sin(lean),
+            left,
+            up * np.cos(lean) - forward * np.sin(lean) + lift,
+        )
+
+    trunk(lm.NOSE, 0.08, 0.0, 0.62, bob)
+    for side, hip, knee, ankle, heel, toe, shoulder, ear, wrist in (
+        (1, lm.LEFT_HIP, lm.LEFT_KNEE, lm.LEFT_ANKLE, lm.LEFT_HEEL,
+         lm.LEFT_FOOT_INDEX, lm.LEFT_SHOULDER, lm.LEFT_EAR, lm.LEFT_WRIST),
+        (-1, lm.RIGHT_HIP, lm.RIGHT_KNEE, lm.RIGHT_ANKLE, lm.RIGHT_HEEL,
+         lm.RIGHT_FOOT_INDEX, lm.RIGHT_SHOULDER, lm.RIGHT_EAR, lm.RIGHT_WRIST),
+    ):
+        stride = side * swing
+        foot_left = side * step_width / 2
+        place(hip, 0.0, side * 0.10, 0.0)
+        place(ankle, 0.30 * stride, foot_left - side * ankle_drop * 0.20, -0.85)
+
+        # Stance lasts from this foot's peak to the opposite foot's peak.
+        cycle = (phase - side * 0.25) % 1.0
+        stance = walking & (cycle < 0.5)
+        body[:, knee] = body[:, hip] + (0.45 / 0.85) * (body[:, ankle] - body[:, hip])
+        body[stance, knee, 1] -= side * 0.45 * np.tan(np.radians(valgus_deg))
+
+        # Ankle drop is relative to the fixed heel-to-toe line.
+        heel_forward = 0.30 * stride - 0.05
+        place(heel, heel_forward, foot_left, -0.90)
+        # Pitch decay follows elapsed seconds even when a step was rounded.
+        last_contact = np.maximum.accumulate(np.where(cycle == 0.0, t, -np.inf))
+        pitch = np.radians(contact_pitch_deg) * np.maximum(0.0, 1.0 - (t - last_contact) / 0.1)
+        reach = 0.20 * np.cos(pitch)
+        place(
+            toe,
+            heel_forward + reach * np.cos(toe_out),
+            foot_left + side * reach * np.sin(toe_out),
+            -0.90 + 0.20 * np.sin(pitch),
+        )
+
+        trunk(shoulder, 0.0, side * 0.18 * np.cos(tilt), 0.50 + side * 0.18 * np.sin(tilt))
+        trunk(ear, 0.0, side * 0.07, 0.65, bob)
+        place(wrist, (-0.20 if arm_sync else 0.20) * stride, side * 0.20, 0.25)
+
+    yaw = np.full(len(t), np.radians(yaw_deg))
+    if turn_to_yaw is not None and walk_time:
+        blend = np.clip(((t - 0.5) / walk_time - 0.4) / 0.2, 0.0, 1.0)
+        yaw += blend * np.radians(turn_to_yaw - yaw_deg)
+    forward = np.column_stack((np.sin(yaw), np.zeros_like(yaw), -np.cos(yaw)))
+    left = np.column_stack((np.cos(yaw), np.zeros_like(yaw), np.sin(yaw)))
+    basis = np.stack((forward, left, np.broadcast_to(lm.UP, forward.shape)), axis=1)
+    world = body @ basis
+    image = 0.5 + world[:, :, :2] / (4.0 + world[:, :, 2:])
+    return Track(t, world, image, np.ones((len(t), lm.N_LANDMARKS)))

@@ -1,0 +1,51 @@
+{
+  "rules_version": "1",
+  "laws": {
+    "straight_feet": {
+      "measurement": 0.0,
+      "score": 100.0,
+      "reason": null
+    },
+    "narrow_base": {
+      "measurement": 0.5,
+      "score": 100.0,
+      "reason": null
+    },
+    "knee_tracking": {
+      "measurement": 0.0,
+      "score": 100.0,
+      "reason": null
+    },
+    "level_columns": {
+      "measurement": 0.0,
+      "score": 100.0,
+      "reason": null
+    },
+    "tail_back": {
+      "measurement": null,
+      "score": null,
+      "reason": "no side/diagonal view"
+    },
+    "heel_away": {
+      "measurement": null,
+      "score": null,
+      "reason": "no side/diagonal view"
+    },
+    "limb_cadence": {
+      "measurement": null,
+      "score": null,
+      "reason": "no side/diagonal view"
+    },
+    "head_control": {
+      "measurement": 7.408412585313056e-17,
+      "score": 100.0,
+      "reason": null
+    },
+    "iabh": {
+      "measurement": 0.0,
+      "score": 100.0,
+      "reason": null
+    }
+  },
+  "overall": 100.0
+}

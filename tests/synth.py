@@ -20,8 +20,9 @@ def synth_raw(case: str) -> Track:
     walk = {
         "noisy": {},
         "short_gap": {"n_steps": 12},
-        "long_gap": {"n_steps": 16},
-        "dup_vfr": {},
+        "long_gap": {"n_steps": 16, "yaw_deg": 90},
+        "dup_vfr": {"fps": 40},
+        "hidden_feet": {"n_steps": 12},
         # Turning, or the view gate would hide the frame-rate reason on some laws.
         "low_fps": {"n_steps": 16, "fps": 12, "turn_to_yaw": 90},
     }[case]
@@ -36,24 +37,40 @@ def synth_raw(case: str) -> Track:
         for points in (world, image, visibility):
             points[np.ix_(frames, [lm.LEFT_HIP, lm.RIGHT_HIP])] = np.nan
 
-    if case == "noisy":
+    def add_noise():
+        # A clean walk has still hips and peaks no window size can move.
+        nonlocal world, image
         world += rng.normal(0, 0.005, world.shape).astype(np.float32)
         image += rng.normal(0, 0.002, image.shape).astype(np.float32)
+
+    feet = [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]
+    if case == "noisy":
+        add_noise()
         visibility[:] = 0.9
         visibility[30:45, [lm.LEFT_HEEL, lm.LEFT_FOOT_INDEX]] = 0.3
-        feet = [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]
         image[60:70, feet, 1] = 1.05
     elif case == "short_gap":
-        lose_hips((t >= 2.0) & (t < 2.2))
-    elif case == "long_gap":
-        lose_hips(((t >= 1.2) & (t < 1.7)) | ((t >= 5.0) & (t < 5.5)))
-    elif case == "dup_vfr":
+        add_noise()
         t = np.sort(t + rng.uniform(-0.2, 0.2, len(t)) / 30)
+        lose_hips(np.arange(60, 67))  # about 0.233 s, just under the 0.25 s bridge limit
+    elif case == "long_gap":
+        # A 1.9 s head (dropped), a 0.5 s gap, then 8 frames: just too long to bridge.
+        lose_hips(np.r_[58:73, 150:158])
+    elif case == "dup_vfr":
+        add_noise()
+        # Drop 3 frames in 8: the median rate (20) is then far from either mean.
+        kept = np.flatnonzero(np.isin(np.arange(len(t)) % 8, (0, 2, 4, 6, 7)))
+        t, world, image, visibility = (a[kept] for a in (t, world, image, visibility))
+        t = np.sort(t + rng.uniform(-0.2, 0.2, len(t)) / 40)
         # One untracked twin before its frame and one after, so that neither
         # keeping the first nor the last of a pair passes.
         rows = np.insert(np.arange(len(t)), [40, 81], [40, 80])
         t, world, image, visibility = (a[rows] for a in (t, world, image, visibility))
         lose_hips([40, 82])
+    elif case == "hidden_feet":
+        visibility[:, feet + [lm.LEFT_KNEE, lm.RIGHT_KNEE]] = 0.3
+        # A split leaves a first piece with too few steps.
+        lose_hips(np.arange(66, 81))
     return Track(t, world, image, visibility)
 
 

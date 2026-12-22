@@ -3,93 +3,93 @@
   "pieces": [
     {
       "start": 0,
-      "stop": 150,
+      "stop": 125,
       "contacts": [
         [
-          23,
+          18,
           "left"
         ],
         [
-          38,
+          31,
           "right"
         ],
         [
-          53,
+          43,
           "left"
+        ],
+        [
+          57,
+          "right"
         ],
         [
           68,
-          "right"
-        ],
-        [
-          83,
           "left"
         ],
         [
-          98,
+          81,
           "right"
         ],
         [
-          113,
+          94,
           "left"
         ],
         [
-          128,
+          106,
           "right"
         ]
       ],
       "toe_offs": [
         [
-          23,
+          18,
           "right"
         ],
         [
-          38,
+          31,
           "left"
         ],
         [
-          53,
+          43,
           "right"
+        ],
+        [
+          57,
+          "left"
         ],
         [
           68,
-          "left"
-        ],
-        [
-          83,
           "right"
         ],
         [
-          98,
+          81,
           "left"
         ],
         [
-          113,
+          94,
           "right"
         ],
         [
-          128,
+          106,
           "left"
         ]
       ],
       "laws": {
         "straight_feet": {
-          "measurement": 0.0,
+          "measurement": -0.08797241175027526,
           "score": 100.0,
           "reason": null
         },
         "narrow_base": {
-          "measurement": 0.5,
+          "measurement": 0.4715016546688831,
           "score": 100.0,
           "reason": null
         },
         "knee_tracking": {
-          "measurement": -6.70588538054835e-08,
+          "measurement": -0.10616854996801743,
           "score": 100.0,
           "reason": null
         },
         "level_columns": {
-          "measurement": 0.0,
+          "measurement": 0.9937268842468492,
           "score": 100.0,
           "reason": null
         },
@@ -109,13 +109,13 @@
           "reason": "no side/diagonal view"
         },
         "head_control": {
-          "measurement": 0.0,
+          "measurement": 0.0021975522918356704,
           "score": 100.0,
           "reason": null
         },
         "iabh": {
-          "measurement": 0.0,
-          "score": 100.0,
+          "measurement": 0.0035970057352181384,
+          "score": 97.60199617652123,
           "reason": null
         }
       },

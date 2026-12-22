@@ -7,15 +7,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from goata import laws
+from goata import track as lm
 from goata.gait import body_frame, detect_events
 from goata.laws import RULES_VERSION, score_walk
 from goata.pose import clean
 from goata.track import Track
 from tests import make_golden
+from tests.synth import synth_walk
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
 REQUIRED_CASES = {"goata_front", "woata_front", "goata_side", "turning"}
-REQUIRED_RAW = {"raw_noisy", "raw_short_gap", "raw_long_gap", "raw_dup_vfr", "raw_low_fps"}
+REQUIRED_RAW = {"raw_noisy", "raw_short_gap", "raw_long_gap", "raw_dup_vfr", "raw_low_fps", "raw_hidden_feet"}
 
 
 def assert_optional_number(actual, expected, field):
@@ -111,8 +114,34 @@ def test_raw_cases_clean_and_score(case):
         assert_scores(piece, listed)
 
 
+def test_missing_reasons_match_scoring(monkeypatch):
+    track = synth_walk(n_steps=16, turn_to_yaw=90)
+    # Keep the steps of the whole walk, then leave only the hips for the body axes.
+    events = detect_events(track, body_frame(track))
+    monkeypatch.setattr(laws, "detect_events", lambda *_: events)
+    track.world[:, np.delete(np.arange(33), [lm.LEFT_HIP, lm.RIGHT_HIP])] = np.nan
+    scores = laws.score_walk(track)
+    for law in load_json("laws")["laws"]:
+        assert scores.laws[law["name"]].reason == law["missing_reason"], law["name"]
+
+
 def test_raw_cases_hit_their_gates():
-    assert len(load_json("raw_long_gap")["pieces"]) == 2
+    raw = load_track("raw_short_gap")
+    hips = raw.world[:, [lm.LEFT_HIP, lm.RIGHT_HIP]]
+    lost = np.flatnonzero(np.isnan(hips[:, 0, 0]))
+    before, after = lost[0] - 1, lost[-1] + 1
+    assert len(lost) == 7 and 0.21 < raw.t[after] - raw.t[lost[0]] < 0.25
+    assert (np.abs(hips[after] - hips[before]).max(axis=1) > 1e-3).all()
+
+    first, second = load_json("raw_hidden_feet")["pieces"]
+    assert first["laws"]["straight_feet"]["reason"] == "not enough steps"
+    assert second["laws"]["straight_feet"]["reason"] == "feet not visible"
+    assert second["laws"]["iabh"]["reason"] == "feet not visible"
+    assert second["laws"]["knee_tracking"]["reason"] == "body not visible"
+
+    long_gap = load_json("raw_long_gap")["pieces"]
+    assert len(long_gap) == 2
+    assert all(p["laws"]["heel_away"]["score"] is not None for p in long_gap)
     low, = load_json("raw_low_fps")["pieces"]
     assert {law["reason"] for law in low["laws"].values()} == {"frame rate too low"}
 

@@ -2,212 +2,204 @@
   "rules_version": "2",
   "pieces": [
     {
-      "start": 51,
+      "start": 73,
       "stop": 150,
       "contacts": [
         [
-          17,
-          "right"
-        ],
-        [
-          32,
+          10,
           "left"
         ],
         [
-          47,
+          25,
           "right"
         ],
         [
-          62,
+          40,
           "left"
         ],
         [
-          77,
+          55,
           "right"
         ],
         [
-          92,
+          70,
           "left"
         ]
       ],
       "toe_offs": [
         [
-          17,
-          "left"
-        ],
-        [
-          32,
+          10,
           "right"
         ],
         [
-          47,
+          25,
           "left"
         ],
         [
-          62,
+          40,
           "right"
         ],
         [
-          77,
+          55,
           "left"
         ],
         [
-          92,
+          70,
           "right"
         ]
       ],
       "laws": {
         "straight_feet": {
-          "measurement": 0.0,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back/diagonal view"
         },
         "narrow_base": {
-          "measurement": 0.5,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
         },
         "knee_tracking": {
-          "measurement": -6.70588538054835e-08,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
         },
         "level_columns": {
-          "measurement": 0.0,
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
+        },
+        "tail_back": {
+          "measurement": 4.999999985476688,
+          "score": 99.99999981845859,
+          "reason": null
+        },
+        "heel_away": {
+          "measurement": 2.7779532285072572,
           "score": 100.0,
           "reason": null
         },
-        "tail_back": {
-          "measurement": null,
-          "score": null,
-          "reason": "no side/diagonal view"
-        },
-        "heel_away": {
-          "measurement": null,
-          "score": null,
-          "reason": "no side/diagonal view"
-        },
         "limb_cadence": {
-          "measurement": null,
-          "score": null,
-          "reason": "no side/diagonal view"
+          "measurement": 0.999999999999999,
+          "score": 100.0,
+          "reason": null
         },
         "head_control": {
-          "measurement": 0.0,
+          "measurement": 5.4642386939700054e-34,
           "score": 100.0,
           "reason": null
         },
         "iabh": {
-          "measurement": 0.0,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
         }
       },
-      "overall": 100.0
+      "overall": 99.99999995461465
     },
     {
-      "start": 165,
+      "start": 158,
       "stop": 270,
       "contacts": [
         [
-          8,
+          15,
           "left"
         ],
         [
-          23,
+          30,
           "right"
         ],
         [
-          38,
+          45,
           "left"
         ],
         [
-          53,
+          60,
           "right"
         ],
         [
-          68,
+          75,
           "left"
         ],
         [
-          83,
+          90,
           "right"
         ]
       ],
       "toe_offs": [
         [
-          8,
+          15,
           "right"
         ],
         [
-          23,
+          30,
           "left"
         ],
         [
-          38,
+          45,
           "right"
         ],
         [
-          53,
+          60,
           "left"
         ],
         [
-          68,
+          75,
           "right"
         ],
         [
-          83,
+          90,
           "left"
         ]
       ],
       "laws": {
         "straight_feet": {
-          "measurement": 0.0,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back/diagonal view"
         },
         "narrow_base": {
-          "measurement": 0.5,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
         },
         "knee_tracking": {
-          "measurement": -6.70588538054835e-08,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
         },
         "level_columns": {
-          "measurement": 0.0,
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
+        },
+        "tail_back": {
+          "measurement": 4.9999999854766894,
+          "score": 99.99999981845862,
+          "reason": null
+        },
+        "heel_away": {
+          "measurement": 2.7779531940024587,
           "score": 100.0,
           "reason": null
         },
-        "tail_back": {
-          "measurement": null,
-          "score": null,
-          "reason": "no side/diagonal view"
-        },
-        "heel_away": {
-          "measurement": null,
-          "score": null,
-          "reason": "no side/diagonal view"
-        },
         "limb_cadence": {
-          "measurement": null,
-          "score": null,
-          "reason": "no side/diagonal view"
+          "measurement": 0.9999999999999984,
+          "score": 100.0,
+          "reason": null
         },
         "head_control": {
-          "measurement": 0.0,
+          "measurement": 2.4768121034194854e-34,
           "score": 100.0,
           "reason": null
         },
         "iabh": {
-          "measurement": 0.0,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
         }
       },
-      "overall": 100.0
+      "overall": 99.99999995461465
     }
   ]
 }

@@ -106,22 +106,22 @@
       ],
       "laws": {
         "straight_feet": {
-          "measurement": 0.0,
+          "measurement": -0.15389888922906905,
           "score": 100.0,
           "reason": null
         },
         "narrow_base": {
-          "measurement": 0.5,
-          "score": 100.0,
+          "measurement": 0.5064930319502526,
+          "score": 99.07242400710676,
           "reason": null
         },
         "knee_tracking": {
-          "measurement": -6.705885380548351e-08,
-          "score": 100.0,
+          "measurement": 0.1095742455163994,
+          "score": 98.90425754483601,
           "reason": null
         },
         "level_columns": {
-          "measurement": 0.0,
+          "measurement": 0.9137619079981865,
           "score": 100.0,
           "reason": null
         },
@@ -141,17 +141,17 @@
           "reason": "no side/diagonal view"
         },
         "head_control": {
-          "measurement": 0.0,
+          "measurement": 0.001973411107455237,
           "score": 100.0,
           "reason": null
         },
         "iabh": {
-          "measurement": 0.0,
+          "measurement": -0.0019582229408463036,
           "score": 100.0,
           "reason": null
         }
       },
-      "overall": 100.0
+      "overall": 99.59533631038856
     }
   ]
 }

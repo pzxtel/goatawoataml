@@ -105,7 +105,7 @@ def main():
             **expected_events(track),
         })
         write_track(case, track)
-    for case in ("noisy", "short_gap", "long_gap", "dup_vfr", "low_fps"):
+    for case in ("noisy", "short_gap", "long_gap", "dup_vfr", "low_fps", "hidden_feet"):
         raw = synth_raw(case)
         write_track(f"raw_{case}", raw)
         times = np.unique(raw.t)  # clean() indexes the sorted, de-duplicated frames

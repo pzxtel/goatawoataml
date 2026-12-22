@@ -1,7 +1,7 @@
 import GoataCore
 import SwiftUI
 
-/// The tracked skeleton over a preview that fills the view. NaN points are not drawn.
+/// The tracked skeleton over a preview that fits in the view. NaN points are not drawn.
 struct StickFigureView: View {
     let landmarks: [SIMD2<Double>]?  // 0...1 across the image
     let imageSize: CGSize
@@ -38,8 +38,8 @@ struct StickFigureView: View {
     var body: some View {
         Canvas { context, size in
             guard let landmarks else { return }
-            // Like the preview's resizeAspectFill: centred, with the overflow cropped.
-            let scale = max(size.width / imageSize.width, size.height / imageSize.height)
+            // Like the preview's resizeAspect: centred, with the whole image visible.
+            let scale = min(size.width / imageSize.width, size.height / imageSize.height)
             let points = landmarks.map {
                 CGPoint(
                     x: size.width / 2 + ($0.x - 0.5) * imageSize.width * scale,

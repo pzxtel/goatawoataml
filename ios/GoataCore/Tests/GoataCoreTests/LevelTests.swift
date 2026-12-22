@@ -90,4 +90,22 @@ final class LevelTests: XCTestCase {
             XCTAssertEqual([levelled[0], levelled[2]], level([points[0], points[1]], gravity: gravity))
         }
     }
+
+    func testGravityHistoryPicksTheNearestSample() {
+        var history = GravityHistory()
+        XCTAssertNil(history.gravity(at: 0))
+        for k in 0...100 { history.add([0, -1, Double(k)], at: 500 + Double(k) / 100) }
+        XCTAssertEqual(history.gravity(at: 500.504)?.z, 50)
+        XCTAssertEqual(history.gravity(at: 500.506)?.z, 51)
+        XCTAssertEqual(history.gravity(at: 501.04)?.z, 100)
+        XCTAssertEqual(history.gravity(at: 499.96)?.z, 0)
+        for t in [501.06, 499.94, .nan, .infinity] { XCTAssertNil(history.gravity(at: t)) }
+    }
+
+    func testGravityHistoryServesLateResultsAndForgetsOldSamples() {
+        var history = GravityHistory()
+        for k in 0...1000 { history.add([0, -1, Double(k)], at: Double(k) / 100) }
+        XCTAssertEqual(history.gravity(at: 8.1)?.z, 810)
+        XCTAssertNil(history.gravity(at: 7.9))
+    }
 }

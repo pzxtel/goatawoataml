@@ -29,6 +29,7 @@ public enum SessionEvent: Sendable {
 }
 
 /// Splits live frames into walks, each what `clean` makes of the same raw skeleton.
+/// Frames must come in time order: call `finish()` before their clock restarts.
 /// Not thread-safe: use it from one queue only.
 public final class WalkSession {
     private let table: LawTable
@@ -43,6 +44,9 @@ public final class WalkSession {
         self.readoutInterval = readoutInterval
         self.maxGapS = maxGapS
     }
+
+    /// Whether a walk is open.
+    public var isTracking: Bool { buffer.count > 0 }
 
     public func add(_ frame: PoseFrame) -> [SessionEvent] {
         guard frame.t.isFinite else { return [] }  // an invalid camera timestamp

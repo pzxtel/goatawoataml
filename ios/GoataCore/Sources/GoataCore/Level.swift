@@ -16,6 +16,25 @@ public func gravityInCameraFrame(
     return [(deviceGravity * r).sum(), -(deviceGravity * u).sum(), -deviceGravity.z]
 }
 
+/// The last 2 s of gravity readings, because a frame's pose arrives after the frame.
+public struct GravityHistory: Sendable {
+    private var samples: [(t: Double, gravity: SIMD3<Double>)] = []
+
+    public init() {}
+
+    /// Add readings in time order.
+    public mutating func add(_ gravity: SIMD3<Double>, at t: Double) {
+        samples.append((t, gravity))
+        samples.removeAll { $0.t < t - 2 }
+    }
+
+    /// The reading nearest `t`; nil if none is within 0.05 s.
+    public func gravity(at t: Double) -> SIMD3<Double>? {
+        samples.min { abs($0.t - t) < abs($1.t - t) }
+            .flatMap { abs($0.t - t) <= 0.05 ? $0.gravity : nil }
+    }
+}
+
 /// `points` under the smallest rotation that takes `gravity` to +y: roll and pitch only.
 public func level(_ points: [SIMD3<Double>], gravity: SIMD3<Double>) -> [SIMD3<Double>]? {
     let length = (gravity * gravity).sum().squareRoot()

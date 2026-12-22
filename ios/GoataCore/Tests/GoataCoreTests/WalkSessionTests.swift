@@ -140,6 +140,23 @@ final class WalkSessionTests: XCTestCase {
         XCTAssertTrue(session.finish().isEmpty)
     }
 
+    func testIsTrackingWhileAWalkIsOpen() throws {
+        let session = WalkSession(table: try table())
+        XCTAssertFalse(session.isTracking)
+        _ = session.add(empty(0))
+        XCTAssertFalse(session.isTracking)
+        for frame in still30(1..<30) { _ = session.add(frame) }
+        XCTAssertTrue(session.isTracking)
+        _ = session.add(empty(1))  // a short gap doesn't end the walk
+        XCTAssertTrue(session.isTracking)
+        _ = session.add(empty(1.5))
+        XCTAssertFalse(session.isTracking)
+        _ = session.add(frames(still([2]))[0])
+        XCTAssertTrue(session.isTracking)
+        _ = session.finish()
+        XCTAssertFalse(session.isTracking)
+    }
+
     func testShortWalkFinishesEmpty() throws {
         let session = WalkSession(table: try table())
         let events = (still30(0..<30) + (30..<60).map { empty(Double($0) / 30) })

@@ -323,4 +323,34 @@ final class ScoringTests: XCTestCase {
             scoreWalk(walk.slice(0..<0), table: table).laws[0].reason, "no front/back/diagonal view")
         XCTAssertEqual(scoreWalk(walk.slice(0..<1), table: table).laws[0].reason, "not enough steps")
     }
+
+    func testWholeNumberNeverContradictsItsLabel() throws {
+        let table = try table()
+        func law(_ score: Double) -> Int? { wholeNumber(score) { lawLabel($0, table: table) } }
+        func overall(_ score: Double) -> Int? {
+            wholeNumber(score) { overallLabel($0, table: table) }
+        }
+        XCTAssertEqual([0, 49.4, 49.6, 49.9999, 50, 50.4, 59.6, 100].map(law),
+            [0, 49, 49, 49, 50, 50, 60, 100])
+        XCTAssertEqual([34.6, 35, 35.0001, 35.4, 36.4, 64.4, 64.6, 65].map(overall),
+            [35, 35, 36, 36, 36, 64, 64, 65])
+        // As Python's `.0f`, which rounds halves to even.
+        XCTAssertEqual([72.5, 73.5].map(overall), [72, 74])
+        for bad in [Double.nan, .infinity] { XCTAssertNil(law(bad)) }
+        for k in 0...10_000 {
+            let score = Double(k) / 100
+            let (a, b) = (try XCTUnwrap(law(score)), try XCTUnwrap(overall(score)))
+            XCTAssertEqual(lawLabel(Double(a), table: table), lawLabel(score, table: table))
+            XCTAssertEqual(overallLabel(Double(b), table: table), overallLabel(score, table: table))
+            XCTAssertLessThan(max(abs(Double(a) - score), abs(Double(b) - score)), 1)
+        }
+    }
+
+    func testNotEnoughStepsCoversEveryLaw() throws {
+        let table = try table()
+        let scores = WalkScores.notEnoughSteps(table)
+        XCTAssertEqual(scores.laws.map(\.name), table.laws.map(\.name))
+        XCTAssertTrue(scores.laws.allSatisfy { $0.score == nil && $0.reason == "not enough steps" })
+        XCTAssertNil(scores.overall)
+    }
 }

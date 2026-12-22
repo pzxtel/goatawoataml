@@ -11,6 +11,15 @@ public struct WalkScores: Sendable {
     public let overallLaws: [String]
     public let nContacts: Int
     public let viewsSeen: [String]
+
+    /// A walk still too short to score.
+    public static func notEnoughSteps(_ table: LawTable) -> WalkScores {
+        WalkScores(
+            laws: table.laws.map {
+                LawResult(name: $0.name, measurement: nil, score: nil, reason: "not enough steps")
+            },
+            overall: nil, overallLaws: [], nContacts: 0, viewsSeen: [])
+    }
 }
 
 public enum ScoringError: Error { case unknownLaw(String) }
@@ -96,4 +105,12 @@ public func overallLabel(_ score: Double?, table: LawTable) -> String? {
     guard let score else { return nil }
     if score >= table.overallGoataScore { return "goata" }
     return score <= table.overallWoataScore ? "woata" : "borderline"
+}
+
+/// `value` as a whole number that never contradicts its label: with a cut-off at 50, 49.6 is
+/// shown as 49. Nil if `value` isn't finite.
+public func wholeNumber<Label: Equatable>(_ value: Double, label: (Double) -> Label) -> Int? {
+    let nearest = value.rounded(.toNearestOrEven)
+    guard label(nearest) != label(value) else { return Int(exactly: nearest) }
+    return Int(exactly: value.rounded(nearest > value ? .down : .up))
 }

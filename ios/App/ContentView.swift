@@ -1,25 +1,29 @@
 import AVFoundation
+import GoataCore
 import SwiftUI
 
 struct ContentView: View {
     @StateObject private var camera = CameraPipeline()
+    @StateObject private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(table: LawTable) { _model = StateObject(wrappedValue: AppModel(table: table)) }
 
     var body: some View {
-        ZStack {
-            Group {
-                Color.black
+        SplitScreen(
+            readout: ReadoutView(
+                table: model.table, scores: model.readout, problem: camera.problem,
+                unsavedCount: model.unsavedCount, savedCount: model.savedCount,
+                tracking: model.tracking, poseRate: camera.poseRate)
+        ) {
+            ZStack {
                 CameraPreview(session: camera.session, orientation: camera.orientation)
                 StickFigureView(landmarks: camera.landmarks, imageSize: camera.imageSize)
             }
-            .ignoresSafeArea()
-            if let problem = camera.problem {
-                Text(problem)
-                    .padding()
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    .padding()
-            }
         }
-        .task { camera.start() }
+        .task { model.start(camera) }
+        .onChange(of: camera.isRunning) { model.cameraChanged(isRunning: $0) }
+        .onChange(of: scenePhase) { if $0 == .background { model.enterBackground(camera) } }
     }
 }
 
@@ -35,7 +39,7 @@ private struct CameraPreview: UIViewRepresentable {
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.previewLayer.session = session
-        view.previewLayer.videoGravity = .resizeAspectFill
+        view.previewLayer.videoGravity = .resizeAspect  // the whole image, so a cut-off walker shows
         return view
     }
 

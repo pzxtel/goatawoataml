@@ -1,4 +1,5 @@
 import Foundation
+import GoataCore
 
 enum Fixtures {
     static let golden: URL = {
@@ -9,5 +10,64 @@ enum Fixtures {
 
     static func temporaryFile() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".npz")
+    }
+
+    struct RawCase {
+        let name: String
+        let raw: Track
+        let pieces: [Track]  // what Python's clean() makes of `raw`
+    }
+
+    static func rawCases() throws -> [RawCase] {
+        struct Expected: Decodable {
+            struct Piece: Decodable {}
+            let pieces: [Piece]
+        }
+        func track(_ name: String) throws -> Track {
+            try Track(npz: NPZ.read(golden.appendingPathComponent(name + ".npz")))
+        }
+        return try FileManager.default.contentsOfDirectory(at: golden, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("raw_") && $0.pathExtension == "json" }
+            .map { url in
+                let name = url.deletingPathExtension().lastPathComponent
+                let expected = try JSONDecoder().decode(Expected.self, from: Data(contentsOf: url))
+                return RawCase(
+                    name: name, raw: try track(name),
+                    pieces: try expected.pieces.indices.map { try track("\(name)_piece\($0)") })
+            }
+    }
+
+    /// Where two lists of tracks first differ in any bit (every NaN counts as the same), or nil.
+    static func firstDifference(_ actual: [Track], _ expected: [Track]) -> String? {
+        func differ(_ a: Double, _ b: Double) -> Bool {
+            a.bitPattern != b.bitPattern && !(a.isNaN && b.isNaN)
+        }
+        guard actual.count == expected.count else {
+            return "\(actual.count) pieces, expected \(expected.count)"
+        }
+        for (k, (a, b)) in zip(actual, expected).enumerated() {
+            guard a.count == b.count else {
+                return "piece \(k): \(a.count) frames, expected \(b.count)"
+            }
+            for f in 0..<a.count {
+                if differ(a.t[f], b.t[f]) {
+                    return "piece \(k) frame \(f): t \(a.t[f]), expected \(b.t[f])"
+                }
+                for i in 0..<Landmark.count {
+                    let at = "piece \(k) frame \(f) landmark \(i)"
+                    let (world, image) = (a.world[f][i], a.image[f][i])
+                    if (0..<3).contains(where: { differ(world[$0], b.world[f][i][$0]) }) {
+                        return "\(at): world \(world), expected \(b.world[f][i])"
+                    }
+                    if (0..<2).contains(where: { differ(image[$0], b.image[f][i][$0]) }) {
+                        return "\(at): image \(image), expected \(b.image[f][i])"
+                    }
+                    if differ(a.visibility[f][i], b.visibility[f][i]) {
+                        return "\(at): visibility \(a.visibility[f][i]), expected \(b.visibility[f][i])"
+                    }
+                }
+            }
+        }
+        return nil
     }
 }

@@ -1,0 +1,70 @@
+name: ios
+
+on:
+  push:
+    branches: [2026-12-18-gait-analyzer-stage2]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *" # monthly: catches a retired runner image or Xcode early
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4-noble # setup-swift v2.4.0 stops at Swift 6.3
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: swift test
+        working-directory: ios/GoataCore
+
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --locked pytest
+
+  app:
+    needs: core
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: brew install xcodegen
+      - name: Download the pose model
+        run: |
+          model=App/Resources/pose_landmarker_full.task
+          curl --fail --silent --show-error --location --retry 3 --create-dirs --output "$model" \
+            https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
+          size=$(stat -f %z "$model")
+          echo "$size bytes"
+          test "$size" -gt 5000000 # the real one is about 9.4 MB
+      - run: xcodegen
+      - name: Build without signing
+        run: |
+          xcodebuild archive -project GoataWoataML.xcodeproj -scheme GoataWoataML \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath build/GoataWoataML.xcarchive CODE_SIGNING_ALLOWED=NO
+      - name: Package the .ipa
+        run: |
+          mkdir build/Payload
+          cp -R build/GoataWoataML.xcarchive/Products/Applications/GoataWoataML.app build/Payload/
+          cd build
+          zip -qry GoataWoataML-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ios/build/GoataWoataML-unsigned.ipa
+          archive: false # the download is the .ipa itself
+          if-no-files-found: error

@@ -18,7 +18,7 @@ struct PoseResult: Sendable {
 final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
     /// The latest frame's image landmarks, hidden points as NaN; nil if no person was found.
     @MainActor @Published private(set) var landmarks: [SIMD2<Double>]?
-    /// Results per second over the last 2 s; 0 until there is 1 s of them.
+    /// Results per second over the last 2 s, as `Track.fps` counts them; 0 until there is 1 s of them.
     @MainActor @Published private(set) var poseRate = 0.0
     @MainActor @Published private(set) var problem: String?
     @MainActor @Published private(set) var isRunning = false
@@ -27,7 +27,7 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
     /// Called for every analysed frame, in time order, on one background queue. A frame MediaPipe
     /// skipped because it was busy is not reported. Set it before `start()`.
     var onResult: (@Sendable (PoseResult) -> Void)?
-    /// Called on the same queue when the camera stops, the image turns or pose tracking stalls. No
+    /// Called on the same queue when the camera stops, the image turns or results stop for a while. No
     /// frame from before the call is reported after it. Set it before `start()`.
     var onStop: (@Sendable () -> Void)?
 
@@ -38,7 +38,7 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
     private let output = AVCaptureVideoDataOutput()
 
     private var imageUp = ImageUp.deviceTop
-    // All times are host clock seconds.
+    // Times are host clock seconds, except in `recent`.
     private var firstFrame: Double?
     private var staleUntil = -Double.infinity  // frames taken up to here are ignored
     private var running = false
@@ -48,7 +48,7 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
     private var delegateError: (any Error)?
     private var lastMs = -1
     private var pending: [(ms: Int, time: Double, imageUp: ImageUp)] = []
-    private var recent: [Double] = []
+    private var recent: [Double] = []  // the last 2 s of results, in seconds since the first frame
 
     /// The camera image as the preview shows it.
     @MainActor var imageSize: CGSize {
@@ -256,15 +256,20 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
                     ? SIMD2(Double($0.x), Double($0.y)) : SIMD2(repeating: .nan)
             }
         }
+        let t = frame.time - (firstFrame ?? frame.time)
+        if isResultGap(after: recent, at: t) {
+            // Not `cut()`: the frames already with MediaPipe belong to the next walk.
+            recent.removeAll()
+            onStop?()
+        }
         onResult?(
             PoseResult(
-                t: frame.time - (firstFrame ?? frame.time), hostTime: frame.time,
+                t: t, hostTime: frame.time,
                 imageUp: frame.imageUp, world: world, image: image, visibility: visibility))
 
-        recent.append(frame.time)
-        recent.removeAll { $0 <= frame.time - 2 }
-        let span = frame.time - recent[0]
-        publish(visible, rate: span >= 1 ? Double(recent.count - 1) / span : 0)
+        recent.append(t)
+        recent.removeAll { $0 <= t - 2 }
+        publish(visible, rate: t - recent[0] >= 1 ? medianRate(recent) : 0)
     }
 
     private func publish(_ landmarks: [SIMD2<Double>]?, rate: Double) {
@@ -297,11 +302,13 @@ extension CameraPipeline: AVCaptureVideoDataOutputSampleBufferDelegate {
             to: hostClock
         ).seconds
         guard time.isFinite else { return }
-        if firstFrame == nil { firstFrame = time }
+        let first = firstFrame ?? time
+        firstFrame = first
         // One taken a second after the camera stopped shows that it runs again, even if iOS
         // never said so.
         if !running, time > staleUntil + 1 { resume() }
-        if let newest = recent.last, time - newest > 2 {
+        // `deliver` sees a gap only once results return. They may not.
+        if let newest = recent.last, time - first - newest > 2 {
             cut()
             publish(nil, rate: 0)
         }

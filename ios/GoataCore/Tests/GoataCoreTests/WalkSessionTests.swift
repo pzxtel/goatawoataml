@@ -226,4 +226,22 @@ final class WalkSessionTests: XCTestCase {
         XCTAssertNil(Fixtures.firstDifference([back], [walk.track]))
         assertSame(scoreWalk(back, table: table), walk.scores)
     }
+
+    func testResultGapEndsAWalkUnlessTheRateIsLow() {
+        func gap(every step: Double, count: Int = 10, of jump: Double) -> Bool {
+            let times = (0..<count).map { 100 + Double($0) * step }
+            return isResultGap(after: times, at: times[count - 1] + jump)
+        }
+        XCTAssertFalse(gap(every: 1 / 30, of: 1 / 30))
+        XCTAssertFalse(gap(every: 1 / 30, of: 0.25))
+        XCTAssertTrue(gap(every: 1 / 30, of: 0.26))
+        XCTAssertTrue(gap(every: 1 / 30, of: 1.9))
+        // A steady 3 or 2 results a second is a slow phone, not a stream of gaps.
+        XCTAssertFalse(gap(every: 1 / 3, of: 1 / 3))
+        XCTAssertFalse(gap(every: 0.5, count: 4, of: 1.4))
+        XCTAssertTrue(gap(every: 0.5, count: 4, of: 1.6))
+        // The rate isn't known yet. A gap here would end a slow phone's walk at every result.
+        XCTAssertFalse(gap(every: 1, count: 1, of: 0.3))
+        XCTAssertFalse(isResultGap(after: [], at: 5))
+    }
 }

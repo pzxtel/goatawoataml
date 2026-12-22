@@ -5,6 +5,8 @@ import UIKit
 @MainActor final class AppModel: ObservableObject {
     /// The open walk's scores, then the last finished walk's; nil until there is a walk.
     @Published private(set) var readout: WalkScores?
+    /// Whether `readout` belongs to the open walk.
+    @Published private(set) var isLive = false
     @Published private(set) var tracking = false
     @Published private(set) var savedCount = 0
     @Published private(set) var unsavedCount = 0
@@ -12,13 +14,15 @@ import UIKit
     let table: LawTable
     private let motion = Motion()
     private var store: RecordStore?
-    private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     init(table: LawTable) { self.table = table }
 
     func start(_ camera: CameraPipeline) {
         let motion = motion
-        let store = RecordStore(table: table) { [weak self] saved, unsaved in
+        // The Files app and a PC can open this folder.
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dataset = documents.appendingPathComponent("dataset")
+        let store = RecordStore(table: table, dataset: dataset) { [weak self] saved, unsaved in
             DispatchQueue.main.async {
                 self?.savedCount = saved
                 self?.unsavedCount = unsaved
@@ -51,15 +55,9 @@ import UIKit
 
     /// Saves the open walk before iOS suspends the app.
     func enterBackground(_ camera: CameraPipeline) {
-        let task = UIApplication.shared.beginBackgroundTask { [weak self] in
-            guard let self else { return }
-            UIApplication.shared.endBackgroundTask(backgroundTask)
-        }
-        backgroundTask = task
+        let task = BackgroundTask()
         camera.enterBackground { [store] in
-            store?.afterSaves {
-                DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(task) }
-            }
+            store?.afterSaves { DispatchQueue.main.async { task.end() } }
         }
     }
 
@@ -67,9 +65,26 @@ import UIKit
         if self.tracking != tracking { self.tracking = tracking }
         for event in events {
             switch event {
-            case .readout(let scores): readout = scores ?? .notEnoughSteps(table)
-            case .finished(let walks): readout = walks.last?.scores ?? readout
+            case .readout(let scores):
+                readout = scores ?? .notEnoughSteps(table)
+                isLive = true
+            case .finished(let walks):
+                readout = walks.last?.scores ?? readout
+                isLive = false
             }
         }
+    }
+}
+
+/// Time to finish in the background, given back once: when the work is done or iOS wants it back.
+@MainActor private final class BackgroundTask {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init() { id = UIApplication.shared.beginBackgroundTask { self.end() } }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

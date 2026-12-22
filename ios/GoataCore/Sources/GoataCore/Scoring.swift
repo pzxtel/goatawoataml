@@ -36,11 +36,16 @@ private func lawScore(_ law: LawSpec, _ measurement: Double) -> Double {
     return 100 * min(max(fraction, 0), 1)
 }
 
+/// Whether `fps` is too low to score a walk.
+public func isTooSlow(fps: Double, table: LawTable) -> Bool {
+    framesFor(seconds: 1, fps: fps) < table.minFps  // NaN passes
+}
+
 public func scoreWalk(_ track: Track, table: LawTable) -> WalkScores {
     let body = bodyFrame(track)
     let events = detectEvents(track, body)
     let views = classifyViews(body)
-    let tooSlow = framesFor(seconds: 1, fps: track.fps) < table.minFps  // NaN passes
+    let tooSlow = isTooSlow(fps: track.fps, table: table)
 
     /// Time spent in `allowed` views. Each frame lasts until the next timestamp, so the
     /// final one adds nothing.

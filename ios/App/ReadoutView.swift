@@ -35,6 +35,7 @@ struct SplitScreen<Camera: View>: View {
 struct ReadoutView: View {
     let table: LawTable
     var scores: WalkScores?  // nil = no walk seen yet
+    var isLive = false  // the scores are the open walk's, not the last one's
     var problem: String?
     var unsavedCount = 0
     var savedCount = 0
@@ -45,24 +46,45 @@ struct ReadoutView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var overallSize = 64.0
 
     var body: some View {
-        if typeSize.isAccessibilitySize {
-            // Pinning anything would leave no room to read the rest.
+        // Pinning anything would leave no room to read the rest of very large text.
+        let large = typeSize.isAccessibilitySize
+        let pinned = !large && problem == nil && unsavedCount == 0
+        VStack(spacing: 0) {
+            if pinned { overall.padding([.horizontal, .top]) }
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    overall
-                    content
-                    Divider()
-                    footer
+                VStack(alignment: .leading, spacing: 8) {
+                    messages
+                    if !pinned { overall }
+                    laws
+                    if large {
+                        Divider()
+                        footer
+                    }
                 }
-                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
             }
-        } else {
-            VStack(alignment: .leading, spacing: 0) {
-                overall.padding([.horizontal, .top])
-                ScrollView { content.padding(.horizontal).padding(.vertical, 8) }
+            // A new message scrolls back to the top, where it is shown.
+            .id("\(problem ?? "") \(unsavedCount)")
+            if !large {
                 Divider()
                 footer.padding(.horizontal).padding(.vertical, 8)
             }
+        }
+    }
+
+    @ViewBuilder private var messages: some View {
+        if let problem {
+            Text(problem).font(.title3.bold())
+        } else if scores == nil {
+            Text("Walk past the camera with your whole body in view.").font(.title2)
+        }
+        if unsavedCount > 0 {
+            Text(
+                "Walks not saved: \(unsavedCount). Keep the app open: it tries again after the next walk."
+            )
+            .font(.headline)
         }
     }
 
@@ -72,9 +94,10 @@ struct ReadoutView: View {
                 wholeNumber(score) { overallLabel($0, table: table) }
             }
             let label = overallLabel(scores.overall, table: table)
+            let heading = isLive ? "Overall" : "Last walk"
+            let title = Text(heading).font(.headline)
             Group {
                 if let score, let label {
-                    let title = Text("Overall").font(.headline)
                     let number = Text("\(score)").font(.system(size: overallSize, weight: .bold))
                     // "Borderline" is wider than a small panel: shrink it, don't split it.
                     let word = Text(label.uppercased()).font(.title.bold())
@@ -95,36 +118,26 @@ struct ReadoutView: View {
                         }
                     }
                 } else {
-                    Text("Can't tell overall").font(.title.bold())
+                    VStack(alignment: .leading, spacing: 0) {
+                        title
+                        Text("Can't tell").font(.title.bold())
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                score.map { "Overall: \($0) out of 100, \(label ?? "")." } ?? "Overall: can't tell.")
+                score.map { "\(heading): \($0) out of 100, \(label ?? "")." }
+                    ?? "\(heading): can't tell.")
         }
     }
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let problem {
-                Text(problem).font(.title3.bold())
-            } else if scores == nil {
-                Text("Walk past the camera with your whole body in view.").font(.title2)
-            }
-            if unsavedCount > 0 {
-                Text(
-                    "Walks not saved: \(unsavedCount). Keep the app open: it tries again after the next walk."
-                )
-                .font(.headline)
-            }
-            if let scores {
-                rows(scores, experimental: false)
-                Divider()
-                rows(scores, experimental: true)
-            }
+    @ViewBuilder private var laws: some View {
+        if let scores {
+            rows(scores, experimental: false)
+            Divider()
+            rows(scores, experimental: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func rows(_ scores: WalkScores, experimental: Bool) -> some View {
@@ -179,7 +192,7 @@ struct ReadoutView: View {
                 .accessibilityElement(children: .combine)
             }
             if poseRate > 0 {
-                let slow = { (rate: Double) in rate < table.minFps }
+                let slow = { (rate: Double) in isTooSlow(fps: rate, table: table) }
                 if slow(poseRate) { Text("Too slow for heel timing").bold() }
                 Text("\(wholeNumber(poseRate, label: slow) ?? 0) poses a second")
             }

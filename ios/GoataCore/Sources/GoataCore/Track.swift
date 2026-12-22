@@ -11,6 +11,15 @@ public enum Landmark {
 // World coordinates are hip-centred, with x right, y down and z away.
 public let up = SIMD3<Double>(0, -1, 0)
 
+/// The median number of frames a second at these times; NaN if there are fewer than two.
+public func medianRate(_ t: [Double]) -> Double {
+    guard t.count > 1 else { return .nan }
+    let rates = (1..<t.count).map { 1 / (t[$0] - t[$0 - 1]) }
+    if rates.contains(where: \.isNaN) { return .nan }  // as numpy; NaN also breaks sorting
+    let sorted = rates.sorted()
+    return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
+}
+
 /// Time-aligned skeleton frames. NaN marks missing values.
 public struct Track: Equatable, Sendable {
     public var t: [Double]  // F seconds
@@ -35,13 +44,7 @@ public struct Track: Equatable, Sendable {
 
     public var count: Int { t.count }
 
-    public var fps: Double {
-        guard count > 1 else { return .nan }
-        let rates = (1..<count).map { 1 / (t[$0] - t[$0 - 1]) }
-        if rates.contains(where: \.isNaN) { return .nan }  // as numpy; NaN also breaks sorting
-        let sorted = rates.sorted()
-        return (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
-    }
+    public var fps: Double { medianRate(t) }
 
     public var duration: Double { count > 0 ? t[count - 1] - t[0] : 0 }
 

@@ -353,4 +353,29 @@ final class ScoringTests: XCTestCase {
         XCTAssertTrue(scores.laws.allSatisfy { $0.score == nil && $0.reason == "not enough steps" })
         XCTAssertNil(scores.overall)
     }
+
+    // The screen's warning and the scores' "frame rate too low" must agree.
+    func testTooSlowAgreesWithTheScores() throws {
+        let table = try table()
+        let walk = try golden("turning")
+        // Camera frames between results at 29.97 fps. The last two both average about 18 a second.
+        let camera = 1 / 29.97
+        for (steps, slow) in [([1.0], false), ([2], true), ([2, 2, 1], true), ([1, 1, 3], false)] {
+            var track = walk
+            for f in 1..<track.count { track.t[f] = track.t[f - 1] + steps[f % steps.count] * camera }
+            let tooLow = scoreWalk(track, table: table).laws.map { $0.reason == "frame rate too low" }
+            XCTAssertEqual(isTooSlow(fps: medianRate(track.t), table: table), slow, "\(steps)")
+            XCTAssertEqual(tooLow, tooLow.map { _ in slow }, "\(steps)")
+        }
+        XCTAssertTrue(isTooSlow(fps: 14.985, table: table))
+        XCTAssertFalse(isTooSlow(fps: 15 - 1e-13, table: table))  // roundoff
+        XCTAssertFalse(isTooSlow(fps: .nan, table: table))
+    }
+
+    func testMedianRate() {
+        XCTAssertTrue(medianRate([]).isNaN)
+        XCTAssertTrue(medianRate([3]).isNaN)
+        XCTAssertEqual(medianRate([0, 0.125, 0.25, 2.25]), 8)  // one long gap doesn't count
+        XCTAssertEqual(medianRate([0, 0.25, 0.375]), 6)
+    }
 }

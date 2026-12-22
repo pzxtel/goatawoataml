@@ -12,7 +12,8 @@ struct ContentView: View {
     var body: some View {
         SplitScreen(
             readout: ReadoutView(
-                table: model.table, scores: model.readout, problem: camera.problem,
+                table: model.table, scores: model.readout, isLive: model.isLive,
+                problem: camera.problem,
                 unsavedCount: model.unsavedCount, savedCount: model.savedCount,
                 tracking: model.tracking, poseRate: camera.poseRate)
         ) {

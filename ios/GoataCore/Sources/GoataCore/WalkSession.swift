@@ -28,6 +28,15 @@ public enum SessionEvent: Sendable {
     case finished([FinishedWalk])  // tracking ended; empty if nothing lasted long enough
 }
 
+/// Whether results stopped for so long before `t` that the walk should end: longer than `maxGapS`
+/// and than three usual intervals, so that a phone with a steady low rate still gets whole walks.
+/// `times` are the recent results, oldest first; one alone gives no rate to judge by.
+public func isResultGap(after times: [Double], at t: Double, maxGapS: Double = 0.25) -> Bool {
+    guard times.count > 1, let last = times.last else { return false }
+    let limit = max(maxGapS, 3 / medianRate(times))
+    return t - last > limit + timeTolerance(from: last, to: t)
+}
+
 /// Splits live frames into walks, each what `clean` makes of the same raw skeleton.
 /// Frames must come in time order: call `finish()` before their clock restarts.
 /// Not thread-safe: use it from one queue only.
@@ -73,7 +82,8 @@ public final class WalkSession {
 
         if frame.t - lastReadout >= readoutInterval {
             lastReadout = frame.t
-            // shortcut: rescoring is O(walk length) each second; cap to a trailing window if long walks lag
+            // shortcut: rescoring is O(walk length) each second, and the buffer grows by about 200 MB
+            // an hour at 30 fps; cap to a trailing window if long walks lag or run out of memory
             events.append(.readout(
                 clean(buffer, maxGapS: maxGapS).last.map { scoreWalk($0, table: table) }))
         }

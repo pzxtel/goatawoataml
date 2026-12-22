@@ -2,15 +2,6 @@ import XCTest
 import GoataCore
 
 final class CleanTests: XCTestCase {
-    /// Every landmark at `point`, seen at the image centre with visibility 1.
-    private func still(_ t: [Double], at point: SIMD3<Double> = .zero) -> Track {
-        Track(
-            t: t,
-            world: t.map { _ in Array(repeating: point, count: Landmark.count) },
-            image: t.map { _ in Array(repeating: [0.5, 0.5], count: Landmark.count) },
-            visibility: t.map { _ in Array(repeating: 1, count: Landmark.count) })
-    }
-
     func testCleanMatchesRawFixtures() throws {
         let cases = try Fixtures.rawCases()
         XCTAssertFalse(cases.isEmpty)
@@ -76,6 +67,38 @@ final class CleanTests: XCTestCase {
         let raw = still([0, 1, 2], at: [-0.0, 1, 1])
         let signs = clean(raw)[0].world.map { $0[0].x.sign }
         XCTAssertEqual(signs, [.minus, .plus, .plus])
+    }
+
+    // 15 missing frames at 60 fps are exactly 0.25 s, plus roundoff.
+    func testHipGapAtMaximumDurationIsInterpolated() {
+        var raw = still((0..<540).map { Double($0) / 60 })
+        XCTAssertGreaterThan(raw.t[248] - raw.t[233], 0.25)
+        for f in 233..<248 { raw.world[f][Landmark.leftHip].x = .nan }
+        let pieces = clean(raw)
+        XCTAssertEqual(pieces.map(\.t), [raw.t])
+        XCTAssertTrue(pieces.allSatisfy { $0.world.allSatisfy { $0[Landmark.leftHip] == .zero } })
+    }
+
+    func testSmoothingIncludesSamplesAtBothWindowEdges() {
+        for (center, edge) in [(59, 62), (62, 59)] {
+            var raw = still((0..<300).map { Double($0) / 60 })
+            raw.world[edge][Landmark.leftKnee].x = 0.07
+            let smoothed = clean(raw)[0].world[center][Landmark.leftKnee].x
+            XCTAssertEqual(smoothed, 0.01, accuracy: 1e-8, "\(center)")  // 7 samples
+        }
+    }
+
+    func testCleanRestoresTimeOrderBeforeSmoothing() {
+        var track = still((0..<150).map { Double($0) / 30 })
+        for f in 0..<track.count { track.world[f][Landmark.nose].x = sin(Double(f)) }
+        var order = Array(0..<track.count)
+        order.swapAt(20, 30)
+        order.insert(0, at: 50)
+        let shuffled = Track(
+            t: order.map { track.t[$0] }, world: order.map { track.world[$0] },
+            image: order.map { track.image[$0] }, visibility: order.map { track.visibility[$0] })
+        XCTAssertNil(Fixtures.firstDifference(clean(shuffled), clean(track)))
+        XCTAssertEqual(clean(track).map(\.t), [track.t])
     }
 
     func testFirstDifferenceSaysWhere() {

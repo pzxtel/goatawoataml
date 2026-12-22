@@ -1,6 +1,15 @@
 import Foundation
 import GoataCore
 
+/// Every landmark at `point`, seen at the image centre with visibility 1.
+func still(_ t: [Double], at point: SIMD3<Double> = .zero) -> Track {
+    Track(
+        t: t,
+        world: t.map { _ in Array(repeating: point, count: Landmark.count) },
+        image: t.map { _ in Array(repeating: [0.5, 0.5], count: Landmark.count) },
+        visibility: t.map { _ in Array(repeating: 1, count: Landmark.count) })
+}
+
 enum Fixtures {
     static let golden: URL = {
         var url = URL(fileURLWithPath: #filePath)

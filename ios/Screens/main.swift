@@ -123,7 +123,6 @@ struct Shot {
         }
     }
     try? await Task.sleep(nanoseconds: 300_000_000)
-    print(shot.name, "spoken", spoken(host.view))
     let format = UIGraphicsImageRendererFormat(); format.scale = 2; format.preferredRange = .standard
     let png = UIGraphicsImageRenderer(size: shot.size, format: format).pngData { _ in
         window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)

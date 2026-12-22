@@ -34,6 +34,7 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
 
     private var imageUp = ImageUp.deviceTop
     private var turnedAt = CMTime.negativeInfinity
+    private var pausedAt: CMTime?  // nil while the camera runs
     private var landmarker: PoseLandmarker?
     private var delegates: [Delegate] = [.gpu, .cpu]  // still worth trying, best first
     private var delegateError: (any Error)?
@@ -83,7 +84,17 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
         turn(to: .portrait)
         DispatchQueue.main.async { self.followInterface() }
         observeInterruptions()
-        sessionQueue.async { self.session.startRunning() }
+        startSession()
+    }
+
+    private func startSession() {
+        sessionQueue.async {
+            self.session.startRunning()
+            self.queue.async {
+                guard self.session.isInterrupted, self.pausedAt == nil else { return }
+                self.pause("The camera is paused.")
+            }
+        }
     }
 
     private func observeInterruptions() {
@@ -92,15 +103,13 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
             forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil
         ) { [weak self] _ in
             guard let self else { return }
-            report("The camera is paused.")
-            queue.async { self.resetLandmarker() }
+            queue.async { self.pause("The camera is paused.") }
         }
         center.addObserver(
             forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil
         ) { [weak self] _ in
             guard let self else { return }
-            report(nil)
-            queue.async { self.resetLandmarker() }
+            queue.async { self.resume() }
         }
         center.addObserver(
             forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil
@@ -108,17 +117,39 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
             guard let self else { return }
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
             if error?.code == .mediaServicesWereReset {
-                sessionQueue.async { self.session.startRunning() }
+                queue.async { self.pause("The camera is paused.") }
+                startSession()
             } else {
-                report("The camera stopped. Close the app and open it again.")
+                queue.async {
+                    self.pause("The camera stopped. Close the app and open it again.")
+                }
             }
         }
+    }
+
+    private func pause(_ message: String) {
+        pausedAt = now()
+        resetLandmarker()
+        report(message)
+    }
+
+    private func resume() {
+        pausedAt = nil
+        resetLandmarker()
+        report(nil)
     }
 
     /// iOS stops GPU work in the background, which can break a running landmarker.
     private func resetLandmarker() {
         landmarker = nil
         delegates = [.gpu, .cpu]
+        pending.removeAll()  // so results still on their way are ignored
+        recent.removeAll()
+    }
+
+    /// The time on the clock that stamps the frames.
+    private func now() -> CMTime {
+        session.masterClock.map(CMClockGetTime) ?? .negativeInfinity
     }
 
     /// The camera hands over upright images, so landmarks need no turning.
@@ -131,7 +162,7 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
             case .landscapeRight: .deviceRight  // the device's top is on the left
             default: .deviceTop
             }
-        turnedAt = session.masterClock.map(CMClockGetTime) ?? .negativeInfinity
+        turnedAt = now()
     }
 
     @MainActor private func followInterface() {
@@ -171,7 +202,8 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
     }
 
     private func deliver(_ poses: PoseLandmarkerResult, ms: Int) {
-        guard let index = pending.firstIndex(where: { $0.ms == ms }) else { return }
+        guard pausedAt == nil, let index = pending.firstIndex(where: { $0.ms == ms })
+        else { return }
         let frame = pending[index]
         pending.removeSubrange(...index)  // results are in order: MediaPipe dropped the earlier
 
@@ -194,11 +226,14 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
 
         recent.append(frame.t)
         recent.removeAll { $0 <= frame.t - 2 }
-        let rate = recent.count > 1 ? Double(recent.count - 1) / (frame.t - recent[0]) : 0
-        DispatchQueue.main.async { [visible] in
-            self.landmarks = visible
+        publish(
+            visible, rate: recent.count > 1 ? Double(recent.count - 1) / (frame.t - recent[0]) : 0)
+    }
+
+    private func publish(_ landmarks: [SIMD2<Double>]?, rate: Double) {
+        DispatchQueue.main.async {
+            self.landmarks = landmarks
             self.poseRate = rate
-            self.followInterface()
         }
     }
 
@@ -206,7 +241,9 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
         DispatchQueue.main.async {
             guard self.problem != message else { return }
             self.problem = message
+            guard message != nil else { return }
             self.landmarks = nil
+            self.poseRate = 0
         }
     }
 }
@@ -216,14 +253,27 @@ extension CameraPipeline: AVCaptureVideoDataOutputSampleBufferDelegate {
         _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
         from connection: AVCaptureConnection
     ) {
+        DispatchQueue.main.async { self.followInterface() }
         let time = sampleBuffer.presentationTimeStamp
+        guard time.seconds.isFinite else { return }
+        if let pausedAt {
+            // Drop frames that were queued when the camera stopped. One taken a second later shows
+            // that it runs again, even if iOS never said so.
+            guard time.seconds > pausedAt.seconds + 1 else { return }
+            resume()
+        }
+        if let newest = recent.last, time.seconds - newest > 2 {
+            recent.removeAll()
+            publish(nil, rate: 0)
+        }
         // A frame taken before the last turn may still have the old orientation.
-        guard time.seconds.isFinite, time > turnedAt,
+        guard time > turnedAt,
             let image = try? MPImage(sampleBuffer: sampleBuffer),
             let landmarker = landmarker ?? makeLandmarker()
         else { return }
         lastMs = max(Int((time.seconds * 1000).rounded()), lastMs + 1)
         pending.append((lastMs, time.seconds, imageUp))
+        if pending.count > 300 { pending.removeFirst() }  // 10 s without a result
         do {
             try landmarker.detectAsync(image: image, timestampInMilliseconds: lastMs)
         } catch {

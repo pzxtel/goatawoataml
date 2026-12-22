@@ -56,15 +56,25 @@ jobs:
           model=App/Resources/pose_landmarker_full.task
           curl --fail --silent --show-error --location --retry 3 --create-dirs --output "$model" \
             https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
-          size=$(stat -f %z "$model")
-          echo "$size bytes"
-          test "$size" -gt 5000000 # the real one is about 9.4 MB
+          # A new model can move the landmarks, so taking one is a deliberate change.
+          echo "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad  $model" | shasum -a 256 -c
       - run: xcodegen
       - name: Build without signing
         run: |
           xcodebuild archive -project GoataWoataML.xcodeproj -scheme GoataWoataML \
             -sdk iphoneos -destination 'generic/platform=iOS' \
             -archivePath build/GoataWoataML.xcarchive CODE_SIGNING_ALLOWED=NO
+      - name: Check that the app blocks MediaPipe's usage statistics
+        run: |
+          plist=build/GoataWoataML.xcarchive/Products/Applications/GoataWoataML.app/Info.plist
+          plutil -convert xml1 -o build/blocked.plist "$plist"
+          plutil -remove NSAppTransportSecurity -o build/open.plist build/blocked.plist
+          for expected in open blocked; do
+            swiftc ats-check.swift -o "build/ats-$expected" -Xlinker -sectcreate \
+              -Xlinker __TEXT -Xlinker __info_plist -Xlinker "build/$expected.plist"
+            echo "expected: $expected"
+            "build/ats-$expected" "$expected"
+          done
       - name: Package the .ipa
         run: |
           mkdir build/Payload

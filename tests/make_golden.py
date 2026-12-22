@@ -5,10 +5,85 @@ from pathlib import Path
 
 import numpy as np
 
-from goata.laws import RULES_VERSION, score_walk
-from tests.synth import synth_walk
+from goata import laws
+from goata.gait import body_frame, detect_events
+from goata.pose import clean
+from goata.track import Track
+from goata.views import VIEWS
+from tests.synth import synth_raw, synth_walk
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
+
+
+def law_table():
+    """Everything the port needs from goata/laws.py."""
+    constants = (
+        "MIN_CONTACTS", "MIN_CONTACTS_PER_FOOT", "MIN_FRAME_LAW_SECONDS", "MIN_VIEW_SECONDS",
+        "MIN_OVERALL_LAWS", "MIN_FPS", "LAW_GOATA_SCORE", "OVERALL_GOATA_SCORE",
+        "OVERALL_WOATA_SCORE",
+    )
+    return {
+        "rules_version": laws.RULES_VERSION,
+        "views": list(VIEWS),
+        **{name.lower(): getattr(laws, name) for name in constants},
+        "laws": [
+            {
+                "name": law.name,
+                "label": law.label,
+                "goata_at": law.goata_at,
+                "woata_at": law.woata_at,
+                "views": list(law.views),
+                "step_based": law.step_based,
+                "experimental": law.experimental,
+                "unit": law.unit,
+                "missing_reason": (
+                    "feet not visible" if law.name in laws._FOOT_LAWS else "body not visible"
+                ),
+            }
+            for law in laws.LAWS
+        ],
+    }
+
+
+def expected_scores(track):
+    scores = laws.score_walk(track)
+    return {
+        "laws": {
+            name: {
+                "measurement": result.measurement,
+                "score": result.score,
+                "reason": result.reason,
+            }
+            for name, result in scores.laws.items()
+        },
+        "overall": scores.overall,
+    }
+
+
+def expected_events(track):
+    # Detect in float64, as score_walk does.
+    track = Track(track.t, track.world.astype(float), track.image, track.visibility)
+    events = detect_events(track, body_frame(track))
+    return {
+        key: [[c.frame, c.foot] for c in getattr(events, key)]
+        for key in ("contacts", "toe_offs")
+    }
+
+
+def write_json(name, data):
+    text = json.dumps(data, indent=2, allow_nan=False) + "\n"
+    (GOLDEN_DIR / f"{name}.json").write_text(text, encoding="utf-8", newline="\n")
+
+
+def write_track(name, track):
+    # Uncompressed, because the Swift reader has no zlib.
+    np.savez(
+        GOLDEN_DIR / f"{name}.npz",
+        t=track.t,
+        world=track.world,
+        image=track.image,
+        visibility=track.visibility,
+    )
 
 
 def main():
@@ -22,29 +97,29 @@ def main():
         "turning": synth_walk(n_steps=16, yaw_deg=0, turn_to_yaw=90),
     }
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
+    write_json("laws", law_table())
     for case, track in cases.items():
-        scores = score_walk(track)
-        expected = {
-            "rules_version": RULES_VERSION,
-            "laws": {
-                name: {
-                    "measurement": result.measurement,
-                    "score": result.score,
-                    "reason": result.reason,
-                }
-                for name, result in scores.laws.items()
-            },
-            "overall": scores.overall,
-        }
-        json_text = json.dumps(expected, indent=2, allow_nan=False) + "\n"
-        (GOLDEN_DIR / f"{case}.json").write_text(json_text, encoding="utf-8", newline="\n")
-        np.savez_compressed(
-            GOLDEN_DIR / f"{case}.npz",
-            t=track.t,
-            world=track.world,
-            image=track.image,
-            visibility=track.visibility,
-        )
+        write_json(case, {
+            "rules_version": laws.RULES_VERSION,
+            **expected_scores(track),
+            **expected_events(track),
+        })
+        write_track(case, track)
+    for case in ("noisy", "short_gap", "long_gap", "dup_vfr", "low_fps"):
+        raw = synth_raw(case)
+        write_track(f"raw_{case}", raw)
+        times = np.unique(raw.t)  # clean() indexes the sorted, de-duplicated frames
+        pieces = []
+        for k, piece in enumerate(clean(raw)):
+            write_track(f"raw_{case}_piece{k}", piece)
+            start = int(np.searchsorted(times, piece.t[0]))
+            pieces.append({
+                "start": start,
+                "stop": start + len(piece),
+                **expected_events(piece),
+                **expected_scores(piece),
+            })
+        write_json(f"raw_{case}", {"rules_version": laws.RULES_VERSION, "pieces": pieces})
 
 
 if __name__ == "__main__":

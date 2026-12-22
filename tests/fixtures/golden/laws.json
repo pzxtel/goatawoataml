@@ -1,0 +1,149 @@
+{
+  "rules_version": "2",
+  "views": [
+    "front",
+    "back",
+    "side",
+    "diagonal"
+  ],
+  "min_contacts": 4,
+  "min_contacts_per_foot": 2,
+  "min_frame_law_seconds": 1.0,
+  "min_view_seconds": 0.5,
+  "min_overall_laws": 3,
+  "min_fps": 15,
+  "law_goata_score": 50,
+  "overall_goata_score": 65,
+  "overall_woata_score": 35,
+  "laws": [
+    {
+      "name": "straight_feet",
+      "label": "Straight feet",
+      "goata_at": 7,
+      "woata_at": 20,
+      "views": [
+        "front",
+        "back",
+        "diagonal"
+      ],
+      "step_based": true,
+      "experimental": false,
+      "unit": "deg",
+      "missing_reason": "feet not visible"
+    },
+    {
+      "name": "narrow_base",
+      "label": "Narrow base",
+      "goata_at": 0.5,
+      "woata_at": 1.2,
+      "views": [
+        "front",
+        "back"
+      ],
+      "step_based": true,
+      "experimental": false,
+      "unit": "ratio",
+      "missing_reason": "feet not visible"
+    },
+    {
+      "name": "knee_tracking",
+      "label": "Knee tracking",
+      "goata_at": 0,
+      "woata_at": 10,
+      "views": [
+        "front",
+        "back"
+      ],
+      "step_based": true,
+      "experimental": false,
+      "unit": "deg",
+      "missing_reason": "body not visible"
+    },
+    {
+      "name": "level_columns",
+      "label": "Level columns",
+      "goata_at": 3,
+      "woata_at": 8,
+      "views": [
+        "front",
+        "back"
+      ],
+      "step_based": false,
+      "experimental": false,
+      "unit": "deg",
+      "missing_reason": "body not visible"
+    },
+    {
+      "name": "tail_back",
+      "label": "Tail back",
+      "goata_at": 5,
+      "woata_at": -3,
+      "views": [
+        "side",
+        "diagonal"
+      ],
+      "step_based": false,
+      "experimental": false,
+      "unit": "deg",
+      "missing_reason": "body not visible"
+    },
+    {
+      "name": "heel_away",
+      "label": "Heel away",
+      "goata_at": 5,
+      "woata_at": 20,
+      "views": [
+        "side",
+        "diagonal"
+      ],
+      "step_based": true,
+      "experimental": false,
+      "unit": "deg",
+      "missing_reason": "feet not visible"
+    },
+    {
+      "name": "limb_cadence",
+      "label": "Limb cadence",
+      "goata_at": 0.6,
+      "woata_at": 0.0,
+      "views": [
+        "side",
+        "diagonal"
+      ],
+      "step_based": false,
+      "experimental": false,
+      "unit": "correlation",
+      "missing_reason": "body not visible"
+    },
+    {
+      "name": "head_control",
+      "label": "Head control",
+      "goata_at": 0.01,
+      "woata_at": 0.03,
+      "views": [
+        "front",
+        "back",
+        "side",
+        "diagonal"
+      ],
+      "step_based": false,
+      "experimental": false,
+      "unit": "ratio",
+      "missing_reason": "body not visible"
+    },
+    {
+      "name": "iabh",
+      "label": "IABH (experimental)",
+      "goata_at": 0.0,
+      "woata_at": 0.15,
+      "views": [
+        "front",
+        "back"
+      ],
+      "step_based": true,
+      "experimental": true,
+      "unit": "ratio",
+      "missing_reason": "feet not visible"
+    }
+  ]
+}

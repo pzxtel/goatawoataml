@@ -207,3 +207,10 @@ def test_float32_and_float64_tracks_score_identically():
     for name in a.laws:
         assert a.laws[name].measurement == b.laws[name].measurement
         assert a.laws[name].score == b.laws[name].score
+
+
+def test_roundoff_stays_float32_for_float32_tracks():
+    # Feet straight out and flat have no forward or up component to take an angle of.
+    track = synth_walk(yaw_deg=65, toe_out_deg=90, contact_pitch_deg=0)
+    track.world = track.world.astype(np.float32)
+    assert score_walk(track).laws["heel_away"].reason == "feet not visible"

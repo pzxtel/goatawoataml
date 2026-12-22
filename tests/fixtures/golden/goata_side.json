@@ -47,5 +47,73 @@
       "reason": "no front/back view"
     }
   },
-  "overall": 100.0
+  "overall": 100.0,
+  "contacts": [
+    [
+      23,
+      "left"
+    ],
+    [
+      38,
+      "right"
+    ],
+    [
+      53,
+      "left"
+    ],
+    [
+      68,
+      "right"
+    ],
+    [
+      83,
+      "left"
+    ],
+    [
+      98,
+      "right"
+    ],
+    [
+      113,
+      "left"
+    ],
+    [
+      128,
+      "right"
+    ]
+  ],
+  "toe_offs": [
+    [
+      23,
+      "right"
+    ],
+    [
+      38,
+      "left"
+    ],
+    [
+      53,
+      "right"
+    ],
+    [
+      68,
+      "left"
+    ],
+    [
+      83,
+      "right"
+    ],
+    [
+      98,
+      "left"
+    ],
+    [
+      113,
+      "right"
+    ],
+    [
+      128,
+      "left"
+    ]
+  ]
 }

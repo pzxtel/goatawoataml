@@ -1,0 +1,189 @@
+{
+  "rules_version": "2",
+  "pieces": [
+    {
+      "start": 0,
+      "stop": 108,
+      "contacts": [
+        [
+          9,
+          "left"
+        ],
+        [
+          15,
+          "right"
+        ],
+        [
+          21,
+          "left"
+        ],
+        [
+          27,
+          "right"
+        ],
+        [
+          33,
+          "left"
+        ],
+        [
+          39,
+          "right"
+        ],
+        [
+          45,
+          "left"
+        ],
+        [
+          51,
+          "right"
+        ],
+        [
+          57,
+          "left"
+        ],
+        [
+          63,
+          "right"
+        ],
+        [
+          69,
+          "left"
+        ],
+        [
+          75,
+          "right"
+        ],
+        [
+          81,
+          "left"
+        ],
+        [
+          87,
+          "right"
+        ],
+        [
+          93,
+          "left"
+        ],
+        [
+          99,
+          "right"
+        ]
+      ],
+      "toe_offs": [
+        [
+          9,
+          "right"
+        ],
+        [
+          15,
+          "left"
+        ],
+        [
+          21,
+          "right"
+        ],
+        [
+          27,
+          "left"
+        ],
+        [
+          33,
+          "right"
+        ],
+        [
+          39,
+          "left"
+        ],
+        [
+          45,
+          "right"
+        ],
+        [
+          51,
+          "left"
+        ],
+        [
+          57,
+          "right"
+        ],
+        [
+          63,
+          "left"
+        ],
+        [
+          69,
+          "right"
+        ],
+        [
+          75,
+          "left"
+        ],
+        [
+          81,
+          "right"
+        ],
+        [
+          87,
+          "left"
+        ],
+        [
+          93,
+          "right"
+        ],
+        [
+          99,
+          "left"
+        ]
+      ],
+      "laws": {
+        "straight_feet": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "narrow_base": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "knee_tracking": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "level_columns": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "tail_back": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "heel_away": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "limb_cadence": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "head_control": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "iabh": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        }
+      },
+      "overall": null
+    }
+  ]
+}

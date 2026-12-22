@@ -1,0 +1,213 @@
+{
+  "rules_version": "2",
+  "pieces": [
+    {
+      "start": 51,
+      "stop": 150,
+      "contacts": [
+        [
+          17,
+          "right"
+        ],
+        [
+          32,
+          "left"
+        ],
+        [
+          47,
+          "right"
+        ],
+        [
+          62,
+          "left"
+        ],
+        [
+          77,
+          "right"
+        ],
+        [
+          92,
+          "left"
+        ]
+      ],
+      "toe_offs": [
+        [
+          17,
+          "left"
+        ],
+        [
+          32,
+          "right"
+        ],
+        [
+          47,
+          "left"
+        ],
+        [
+          62,
+          "right"
+        ],
+        [
+          77,
+          "left"
+        ],
+        [
+          92,
+          "right"
+        ]
+      ],
+      "laws": {
+        "straight_feet": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        },
+        "narrow_base": {
+          "measurement": 0.5,
+          "score": 100.0,
+          "reason": null
+        },
+        "knee_tracking": {
+          "measurement": -6.70588538054835e-08,
+          "score": 100.0,
+          "reason": null
+        },
+        "level_columns": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        },
+        "tail_back": {
+          "measurement": null,
+          "score": null,
+          "reason": "no side/diagonal view"
+        },
+        "heel_away": {
+          "measurement": null,
+          "score": null,
+          "reason": "no side/diagonal view"
+        },
+        "limb_cadence": {
+          "measurement": null,
+          "score": null,
+          "reason": "no side/diagonal view"
+        },
+        "head_control": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        },
+        "iabh": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        }
+      },
+      "overall": 100.0
+    },
+    {
+      "start": 165,
+      "stop": 270,
+      "contacts": [
+        [
+          8,
+          "left"
+        ],
+        [
+          23,
+          "right"
+        ],
+        [
+          38,
+          "left"
+        ],
+        [
+          53,
+          "right"
+        ],
+        [
+          68,
+          "left"
+        ],
+        [
+          83,
+          "right"
+        ]
+      ],
+      "toe_offs": [
+        [
+          8,
+          "right"
+        ],
+        [
+          23,
+          "left"
+        ],
+        [
+          38,
+          "right"
+        ],
+        [
+          53,
+          "left"
+        ],
+        [
+          68,
+          "right"
+        ],
+        [
+          83,
+          "left"
+        ]
+      ],
+      "laws": {
+        "straight_feet": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        },
+        "narrow_base": {
+          "measurement": 0.5,
+          "score": 100.0,
+          "reason": null
+        },
+        "knee_tracking": {
+          "measurement": -6.70588538054835e-08,
+          "score": 100.0,
+          "reason": null
+        },
+        "level_columns": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        },
+        "tail_back": {
+          "measurement": null,
+          "score": null,
+          "reason": "no side/diagonal view"
+        },
+        "heel_away": {
+          "measurement": null,
+          "score": null,
+          "reason": "no side/diagonal view"
+        },
+        "limb_cadence": {
+          "measurement": null,
+          "score": null,
+          "reason": "no side/diagonal view"
+        },
+        "head_control": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        },
+        "iabh": {
+          "measurement": 0.0,
+          "score": 100.0,
+          "reason": null
+        }
+      },
+      "overall": 100.0
+    }
+  ]
+}

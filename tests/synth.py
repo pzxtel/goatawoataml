@@ -15,6 +15,48 @@ def ctx_for(track: Track) -> MeasureContext:
     return MeasureContext(track, body, events, np.ones(len(track), bool), events.contacts.copy())
 
 
+def synth_raw(case: str) -> Track:
+    """Float32 skeletons as the pose model would emit them, each with one defect."""
+    walk = {
+        "noisy": {},
+        "short_gap": {"n_steps": 12},
+        "long_gap": {"n_steps": 16},
+        "dup_vfr": {},
+        # Turning, or the view gate would hide the frame-rate reason on some laws.
+        "low_fps": {"n_steps": 16, "fps": 12, "turn_to_yaw": 90},
+    }[case]
+    track = synth_walk(**walk)
+    rng = np.random.default_rng(0)
+    t = track.t
+    world, image, visibility = (
+        a.astype(np.float32) for a in (track.world, track.image, track.visibility)
+    )
+
+    def lose_hips(frames):
+        for points in (world, image, visibility):
+            points[np.ix_(frames, [lm.LEFT_HIP, lm.RIGHT_HIP])] = np.nan
+
+    if case == "noisy":
+        world += rng.normal(0, 0.005, world.shape).astype(np.float32)
+        image += rng.normal(0, 0.002, image.shape).astype(np.float32)
+        visibility[:] = 0.9
+        visibility[30:45, [lm.LEFT_HEEL, lm.LEFT_FOOT_INDEX]] = 0.3
+        feet = [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]
+        image[60:70, feet, 1] = 1.05
+    elif case == "short_gap":
+        lose_hips((t >= 2.0) & (t < 2.2))
+    elif case == "long_gap":
+        lose_hips(((t >= 1.2) & (t < 1.7)) | ((t >= 5.0) & (t < 5.5)))
+    elif case == "dup_vfr":
+        t = np.sort(t + rng.uniform(-0.2, 0.2, len(t)) / 30)
+        # One untracked twin before its frame and one after, so that neither
+        # keeping the first nor the last of a pair passes.
+        rows = np.insert(np.arange(len(t)), [40, 81], [40, 80])
+        t, world, image, visibility = (a[rows] for a in (t, world, image, visibility))
+        lose_hips([40, 82])
+    return Track(t, world, image, visibility)
+
+
 def synth_walk(
     n_steps=8,
     fps=30.0,

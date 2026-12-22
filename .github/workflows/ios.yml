@@ -34,15 +34,22 @@ jobs:
       - run: uv run --locked pytest
 
   app:
-    needs: core
-    runs-on: macos-26
+    # Temporary: find a runner image that has machines free and builds the app.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, xcode: /Applications/Xcode_26.6.app }
+          - { runner: macos-26-intel, xcode: /Applications/Xcode_26.6.app }
+          - { runner: xcode-27, xcode: /Applications/Xcode_27.2.app }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: sudo xcode-select -s ${{ matrix.xcode }}
       - run: brew install xcodegen
       - name: Download the pose model
         run: |
@@ -63,9 +70,9 @@ jobs:
           mkdir build/Payload
           cp -R build/GoataWoataML.xcarchive/Products/Applications/GoataWoataML.app build/Payload/
           cd build
-          zip -qry GoataWoataML-unsigned.ipa Payload
+          zip -qry GoataWoataML-unsigned-${{ matrix.runner }}.ipa Payload
       - uses: actions/upload-artifact@v7.0.2
         with:
-          path: ios/build/GoataWoataML-unsigned.ipa
+          path: ios/build/GoataWoataML-unsigned-${{ matrix.runner }}.ipa
           archive: false # the download is the .ipa itself
           if-no-files-found: error

@@ -47,9 +47,10 @@ def _dot(v: np.ndarray, axis: np.ndarray) -> np.ndarray:
 
 
 def _roundoff(ctx: MeasureContext) -> float:
+    # Landmarks carry float32 precision whatever the array dtype.
     # Metre-scale coordinates accumulate a few units of rounding error
     # through subtraction, axis smoothing and projection.
-    return 8 * np.finfo(ctx.track.world.dtype).eps
+    return 8 * float(np.finfo(np.float32).eps)
 
 
 def _angle(ctx: MeasureContext, y: np.ndarray, x: np.ndarray) -> np.ndarray:

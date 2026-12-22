@@ -17,6 +17,6 @@ Open-source gait analyzer: scores how GOATA or WOATA a walk is, law by law, from
 
 - **Skeleton-only records.** `dataset/` holds landmarks and metadata, and is published as-is. Pixels, faces, video paths, file names and capture dates stay out of it; video links live only in `private/videos.json`.
 - **No identification.** The tool scores walks and never recognises, matches or re-identifies a person (also required by Meta's Wearables acceptable use policy).
-- **`goata/laws.py` is the single source of truth** for thresholds, view lists and the experimental flag. Any change there bumps `RULES_VERSION` and regenerates the golden fixtures (`uv run python -m tests.make_golden`), which the phone port is checked against.
+- **`goata/laws.py` is the single source of truth** for thresholds, view lists and the experimental flag. Any change there bumps `RULES_VERSION` and regenerates the golden fixtures (`uv run python -m tests.make_golden`), which the phone port is checked against. Any other change that alters golden-fixture output (cleaning, gait, views, measures) also bumps `RULES_VERSION`.
 - **"Can't tell" over guessing.** A law the walker's view or visible landmarks can't support reports `can't tell` with a reason, never a number.
 - Coordinates are MediaPipe world landmarks: metres, origin mid-hip, x right, y down, z away from the camera.

@@ -3,6 +3,7 @@ import pytest
 
 from goata import track as lm
 from goata.laws import LAWS, law_label, law_score, overall_label, rule_labels, score_walk
+from goata.track import Track
 from tests.synth import synth_walk
 
 
@@ -170,3 +171,39 @@ def test_rule_label_cutoffs():
     assert [overall_label(s) for s in (65, 64.9, 35, 35.1, None)] == [
         "goata", "borderline", "woata", "borderline", None,
     ]
+
+
+def test_low_frame_rate_is_cant_tell():
+    s = score_walk(synth_walk(n_steps=16, fps=14, turn_to_yaw=90))
+    assert all(r.score is None and r.reason == "frame rate too low" for r in s.laws.values())
+    assert s.overall is None
+
+
+def test_fifteen_fps_passes_the_gate():
+    s = score_walk(synth_walk(fps=15))
+    assert all(r.reason != "frame rate too low" for r in s.laws.values())
+
+
+def test_time_shifted_fifteen_fps_passes_the_gate():
+    track = synth_walk(fps=15)
+    track.t += 1000.1
+    assert track.fps < 15  # timestamp roundoff only
+    s = score_walk(track)
+    assert all(r.reason != "frame rate too low" for r in s.laws.values())
+
+
+def test_view_gate_precedes_frame_rate_gate():
+    s = score_walk(synth_walk(fps=14, yaw_deg=90))
+    assert s.laws["narrow_base"].reason == "no front/back view"
+
+
+def test_float32_and_float64_tracks_score_identically():
+    t64 = synth_walk(n_steps=16, turn_to_yaw=90)
+    # Noise leaves no exact values for float32 arithmetic to get right by luck.
+    world = t64.world + np.random.default_rng(0).normal(0, 1e-3, t64.world.shape)
+    t32 = Track(t64.t, world.astype(np.float32), t64.image.astype(np.float32), t64.visibility.astype(np.float32))
+    t32_as_64 = Track(t64.t, t32.world.astype(float), t32.image.astype(float), t32.visibility.astype(float))
+    a, b = score_walk(t32), score_walk(t32_as_64)
+    for name in a.laws:
+        assert a.laws[name].measurement == b.laws[name].measurement
+        assert a.laws[name].score == b.laws[name].score

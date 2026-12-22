@@ -52,10 +52,6 @@ final class GaitTests: XCTestCase {
         }
         struct Expected: Decodable { let contacts: [Event], toe_offs: [Event] }
         struct RawExpected: Decodable { let pieces: [Expected] }
-        func json<T: Decodable>(_ name: String) throws -> T {
-            try JSONDecoder().decode(
-                T.self, from: Data(contentsOf: Fixtures.golden.appendingPathComponent(name + ".json")))
-        }
         func check(_ track: Track, _ expected: Expected, _ name: String) {
             let found = events(track)
             XCTAssertFalse(expected.contacts.isEmpty, name)
@@ -65,10 +61,10 @@ final class GaitTests: XCTestCase {
         }
         for name in ["goata_front", "woata_front", "goata_side", "turning"] {
             let npz = Fixtures.golden.appendingPathComponent(name + ".npz")
-            check(try Track(npz: NPZ.read(npz)), try json(name), name)
+            check(try Track(npz: NPZ.read(npz)), try Fixtures.json(name), name)
         }
         for c in try Fixtures.rawCases() {
-            let expected: RawExpected = try json(c.name)
+            let expected: RawExpected = try Fixtures.json(c.name)
             for (k, (piece, e)) in zip(c.pieces, expected.pieces).enumerated() {
                 check(piece, e, "\(c.name) piece \(k)")
             }

@@ -1,0 +1,327 @@
+import XCTest
+@testable import GoataCore
+
+final class ScoringTests: XCTestCase {
+    private struct Expected: Decodable {
+        struct Law: Decodable { let measurement, score: Double?, reason: String? }
+        struct Event: Decodable { init(from decoder: Decoder) {} }
+        let laws: [String: Law], overall: Double?, contacts: [Event]
+    }
+    private struct RawExpected: Decodable { let pieces: [Expected] }
+
+    private let front = ["straight_feet", "narrow_base", "knee_tracking", "level_columns"]
+    private let side = ["tail_back", "heel_away", "limb_cadence"]
+    private let feet = [
+        Landmark.leftHeel, Landmark.rightHeel, Landmark.leftFootIndex, Landmark.rightFootIndex,
+    ]
+    private let shoulders = [Landmark.leftShoulder, Landmark.rightShoulder]
+    private let missing = SIMD3(repeating: Double.nan)
+
+    private func table() throws -> LawTable {
+        try LawTable.load(Fixtures.golden.appendingPathComponent("laws.json"))
+    }
+
+    private func golden(_ name: String) throws -> Track {
+        try Track(npz: NPZ.read(Fixtures.golden.appendingPathComponent(name + ".npz")))
+    }
+
+    private func result(_ scores: WalkScores, _ law: String) throws -> LawResult {
+        try XCTUnwrap(scores.laws.first { $0.name == law })
+    }
+
+    private func assertClose(_ a: Double?, _ b: Double?, _ message: String) {
+        XCTAssertEqual(a == nil, b == nil, message)
+        if let a, let b { XCTAssertEqual(a, b, accuracy: 1e-6, message) }
+    }
+
+    private func check(_ track: Track, _ expected: Expected, _ name: String) throws {
+        let table = try table()
+        let scores = scoreWalk(track, table: table)
+        XCTAssertEqual(scores.laws.map(\.name), table.laws.map(\.name), name)
+        XCTAssertEqual(scores.laws.count, expected.laws.count, name)
+        for law in scores.laws {
+            let e = try XCTUnwrap(expected.laws[law.name])
+            assertClose(law.measurement, e.measurement, "\(name) \(law.name) measurement")
+            assertClose(law.score, e.score, "\(name) \(law.name) score")
+            XCTAssertEqual(law.reason, e.reason, "\(name) \(law.name)")
+        }
+        assertClose(scores.overall, expected.overall, "\(name) overall")
+        XCTAssertEqual(scores.nContacts, expected.contacts.count, name)
+    }
+
+    func testGoldenScores() throws {
+        for name in ["goata_front", "woata_front", "goata_side", "turning"] {
+            try check(golden(name), Fixtures.json(name), name)
+        }
+    }
+
+    func testRawPieceScores() throws {
+        for c in try Fixtures.rawCases() {
+            let expected: RawExpected = try Fixtures.json(c.name)
+            for (k, (piece, e)) in zip(c.pieces, expected.pieces).enumerated() {
+                try check(piece, e, "\(c.name) piece \(k)")
+            }
+        }
+    }
+
+    func testRawLowFpsReasons() throws {
+        let scores = scoreWalk(try golden("raw_low_fps_piece0"), table: try table())
+        XCTAssertEqual(scores.laws.map(\.reason), Array(repeating: "frame rate too low", count: 9))
+        XCTAssertNil(scores.overall)
+    }
+
+    func testUnknownLawIsAnError() throws {
+        XCTAssertNoThrow(try validate(table()))
+        let json = try String(
+            contentsOf: Fixtures.golden.appendingPathComponent("laws.json"), encoding: .utf8)
+        let url = Fixtures.temporaryFile()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try json.replacingOccurrences(of: "\"tail_back\"", with: "\"made_up\"")
+            .write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try validate(LawTable.load(url))) {
+            guard case ScoringError.unknownLaw("made_up") = $0 else { return XCTFail("\($0)") }
+        }
+    }
+
+    func testLabels() throws {
+        let table = try table()
+        XCTAssertEqual(
+            [50, 49.9, nil].map { lawLabel($0, table: table) }, ["goata", "woata", "cant_tell"])
+        XCTAssertEqual(
+            [65, 64.9, 50, 35.1, 35, nil].map { overallLabel($0, table: table) },
+            ["goata", "borderline", "borderline", "borderline", "woata", nil])
+    }
+
+    func testViewBoundariesAreInclusive() {
+        let cases: [(yaw: Double, view: String)] = [
+            (0, "front"), (30, "front"), (30.000001, "diagonal"), (59.999999, "diagonal"),
+            (60, "side"), (90, "side"), (120, "side"), (120.000001, "diagonal"),
+            (149.999999, "diagonal"), (150, "back"), (180, "back"), (270, "side"), (.nan, ""),
+        ]
+        let forward = cases.map { SIMD3(sin($0.yaw * .pi / 180), 0, -cos($0.yaw * .pi / 180)) }
+        let body = BodyFrame(forward: forward, left: forward)
+        XCTAssertEqual(classifyViews(body), cases.map(\.view))
+        XCTAssertEqual(yawDeg(body)[11], 90, accuracy: 1e-12)  // unsigned
+    }
+
+    /// Someone standing still and facing each yaw for that many frames, at 30 fps.
+    private func facing(_ turns: [(yaw: Double, frames: Int)]) -> Track {
+        let yaws = turns.flatMap { Array(repeating: $0.yaw * .pi / 180, count: $0.frames) }
+        var track = still(yaws.indices.map { Double($0) / 30 })
+        for (f, yaw) in yaws.enumerated() {
+            track.world[f][Landmark.leftHip] = 0.1 * SIMD3(cos(yaw), 0, sin(yaw))
+            track.world[f][Landmark.rightHip] = -0.1 * SIMD3(cos(yaw), 0, sin(yaw))
+        }
+        return track
+    }
+
+    func testViewsSeenNeedHalfASecondAndFollowTableOrder() throws {
+        let table = try table()
+        func seen(_ turns: [(yaw: Double, frames: Int)]) -> [String] {
+            scoreWalk(facing(turns), table: table).viewsSeen
+        }
+        XCTAssertEqual(seen([(0, 16)]), ["front"])  // 15 intervals: exactly 0.5 s
+        XCTAssertEqual(seen([(0, 15)]), [])  // the last frame adds no time
+        XCTAssertEqual(seen([(45, 60), (90, 60), (180, 60), (0, 60)]), table.views)
+        var late = facing([(0, 16)])
+        for f in late.t.indices { late.t[f] += 0.2 }
+        XCTAssertLessThan(late.duration, 0.5)  // timestamp roundoff only
+        XCTAssertEqual(scoreWalk(late, table: table).viewsSeen, ["front"])
+    }
+
+    func testGatesApplyInOrder() throws {
+        let table = try table()
+        var track = try golden("goata_front").slice(0..<65)
+        for f in track.t.indices { for i in feet { track.world[f][i] = missing } }
+        let few = scoreWalk(track, table: table)
+        XCTAssertEqual(few.nContacts, 3)
+        XCTAssertEqual(try result(few, "heel_away").reason, "no side/diagonal view")
+        XCTAssertEqual(try result(few, "straight_feet").reason, "not enough steps")
+        for f in track.t.indices { track.t[f] *= 2.1 }  // 14.3 fps
+        let slow = scoreWalk(track, table: table)
+        XCTAssertEqual(try result(slow, "heel_away").reason, "no side/diagonal view")
+        XCTAssertEqual(try result(slow, "straight_feet").reason, "frame rate too low")
+    }
+
+    func testRoundoffDoesNotTripTheFrameRateGate() throws {
+        var track = try golden("goata_front")
+        for f in track.t.indices { track.t[f] = 1000.1 + Double(f) / 15 }
+        XCTAssertLessThan(track.fps, 15)
+        XCTAssertNotNil(try result(scoreWalk(track, table: table()), "straight_feet").score)
+    }
+
+    func testStepLawsNeedTwoContactsPerFootInTheirViews() throws {
+        var track = try golden("turning")
+        let contacts = detectEvents(track, bodyFrame(track)).contacts
+        let secondRight = contacts.filter { $0.foot == .right }[1].frame
+        // The front keeps several left contacts but too few right ones.
+        for f in 0...(track.count / 3) where f < secondRight || f > secondRight + 8 {
+            track.world[f][Landmark.rightAnkle] = missing
+        }
+        let scores = scoreWalk(track, table: try table())
+        for law in ["narrow_base", "knee_tracking", "iabh"] {
+            XCTAssertEqual(try result(scores, law).reason, "not enough steps", law)
+        }
+        XCTAssertNotNil(try result(scores, "level_columns").score)
+        XCTAssertNotNil(try result(scores, "heel_away").score)
+    }
+
+    func testFrameLawsNeedASecondInTheirViews() throws {
+        let scores = scoreWalk(try golden("turning").slice(0..<150), table: try table())  // 0.7 s turned
+        XCTAssertEqual(try result(scores, "tail_back").reason, "not enough steps")
+        XCTAssertNotNil(try result(scores, "level_columns").score)
+    }
+
+    func testMissingPartsAndOverall() throws {
+        let table = try table()
+        XCTAssertEqual(  // never the experimental law
+            scoreWalk(try golden("goata_front"), table: table).overallLaws,
+            front + ["head_control"])
+        var track = try golden("goata_side")
+        XCTAssertEqual(scoreWalk(track, table: table).overallLaws, side + ["head_control"])
+
+        for f in track.t.indices { for i in shoulders { track.world[f][i] = missing } }
+        let three = scoreWalk(track, table: table)
+        XCTAssertEqual(
+            try result(three, "tail_back"),
+            LawResult(name: "tail_back", measurement: nil, score: nil, reason: "body not visible"))
+        XCTAssertNotNil(three.overall)
+
+        for f in track.t.indices { for i in feet { track.world[f][i].x = .infinity } }
+        let two = scoreWalk(track, table: table)
+        XCTAssertEqual(try result(two, "heel_away").reason, "feet not visible")
+        XCTAssertEqual(two.overallLaws, ["limb_cadence", "head_control"])
+        XCTAssertNil(two.overall)
+    }
+
+    func testExactlyHalfVisibleIsEnough() throws {
+        var track = try golden("goata_side")
+        for f in 0..<track.count / 2 { track.world[f][Landmark.leftShoulder] = missing }
+        XCTAssertEqual(track.count % 2, 0)
+        XCTAssertNotNil(try result(scoreWalk(track, table: table()), "tail_back").score)
+        track.world[track.count / 2][Landmark.leftShoulder] = missing
+        XCTAssertNil(try result(scoreWalk(track, table: table()), "tail_back").score)
+    }
+
+    func testLimbSyncPairsOppositeLimbsAndRejectsAStillWrist() throws {
+        var track = try golden("goata_side")
+        let wrist = track.world[0][Landmark.leftWrist]
+        for f in track.t.indices {
+            track.world[f].swapAt(Landmark.leftWrist, Landmark.rightWrist)
+        }
+        let swapped = try result(scoreWalk(track, table: table()), "limb_cadence")
+        XCTAssertEqual(try XCTUnwrap(swapped.measurement), -1, accuracy: 1e-9)
+        XCTAssertEqual(swapped.score, 0)
+        for f in track.t.indices {  // still, but for less than float32 can resolve
+            track.world[f][Landmark.leftWrist] = wrist + 1e-7 * Double(f % 2)
+        }
+        XCTAssertEqual(
+            try result(scoreWalk(track, table: table()), "limb_cadence").reason, "body not visible")
+    }
+
+    /// One measure over chosen contacts, with every frame allowed but `hidden`.
+    private func measure(
+        _ law: String, _ track: Track, contacts: [(frame: Int, foot: Foot)], hidden: Int? = nil
+    ) throws -> Double? {
+        let contacts = contacts.map { Contact(frame: $0.frame, foot: $0.foot, t: track.t[$0.frame]) }
+        return try XCTUnwrap(measureByLaw[law])(MeasureContext(
+            track: track, body: bodyFrame(track),
+            events: GaitEvents(contacts: contacts, toeOffs: []),
+            frames: track.t.indices.map { $0 != hidden }, contacts: contacts))
+    }
+
+    /// The loading window's end is exclusive whatever the time origin does to the cutoff's last bit.
+    func testLoadingStopsBefore150Milliseconds() throws {
+        for origin in [0, 0.3, 0.607, 1000.1] {
+            var track = facing([(0, 40)])
+            for f in track.t.indices {
+                track.t[f] = origin + Double(f) / 20
+                track.world[f][Landmark.leftKnee] = [0.1, 0.4, 0]
+                track.world[f][Landmark.leftAnkle] = [0.1, 0.8, 0]
+            }
+            func valgus(kneeInAt frame: Int, hidden: Int? = nil) throws -> Double {
+                var track = track
+                track.world[frame][Landmark.leftKnee].x = 0
+                return try XCTUnwrap(
+                    measure("knee_tracking", track, contacts: [(10, .left)], hidden: hidden))
+            }
+            XCTAssertEqual(try valgus(kneeInAt: 13), 0, accuracy: 1e-9, "\(origin)")
+            XCTAssertGreaterThan(try valgus(kneeInAt: 12), 1, "\(origin)")
+            XCTAssertEqual(try valgus(kneeInAt: 12, hidden: 12), 0, accuracy: 1e-9, "\(origin)")
+        }
+    }
+
+    func testMidstanceUsesAllowedFramesOfBothFeet() throws {
+        var track = facing([(45, 60)])
+        let forward = bodyFrame(track).forward[0]
+        for f in track.t.indices {
+            for toe in [Landmark.leftFootIndex, Landmark.rightFootIndex] {
+                track.world[f][toe] = 0.2 * forward
+            }
+        }
+        // With no toe-off the middle thirds are 16..<22 and 31..<37.
+        func toeOut(hidden: Int? = nil, _ change: (inout Track) -> Void) throws -> Double? {
+            var track = track
+            change(&track)
+            return try measure(
+                "straight_feet", track, contacts: [(10, .left), (25, .right)], hidden: hidden)
+        }
+        func lose(_ frames: Range<Int>, _ toe: Int) -> (inout Track) -> Void {
+            { track in for f in frames { track.world[f][toe].x = .infinity } }
+        }
+        func assertStraight(_ angle: Double?, line: UInt = #line) throws {
+            XCTAssertEqual(try XCTUnwrap(angle, line: line), 0, accuracy: 1e-9, line: line)
+        }
+        try assertStraight(toeOut(lose(16..<19, Landmark.leftFootIndex)))
+        XCTAssertNil(try toeOut(lose(16..<20, Landmark.leftFootIndex)))
+        XCTAssertNil(try toeOut(lose(31..<35, Landmark.rightFootIndex)))
+        let turnedOut = { (track: inout Track) in track.world[20][Landmark.leftFootIndex].x += 0.1 }
+        XCTAssertGreaterThan(try XCTUnwrap(toeOut(turnedOut)), 1)
+        try assertStraight(toeOut(hidden: 20, turnedOut))
+    }
+
+    func testFeetShorterThanRoundoffHaveNoDirectionOrLength() throws {
+        var track = facing([(0, 60)])
+        for f in track.t.indices {
+            for toe in [Landmark.leftFootIndex, Landmark.rightFootIndex] {
+                track.world[f][toe] = [1e-7, 0, -1e-7]
+            }
+        }
+        for law in ["straight_feet", "iabh"] {
+            XCTAssertNil(try measure(law, track, contacts: [(10, .left), (25, .right)]), law)
+        }
+    }
+
+    // Python raises on some of these; the phone must say it can't tell.
+    func testOddInputNeverTraps() throws {
+        let table = try table()
+        let walk = try golden("goata_front")
+        func with(_ change: (inout Track) -> Void) -> Track {
+            var track = walk
+            change(&track)
+            return track
+        }
+        let odd: [(String, Track)] = [
+            ("empty", walk.slice(0..<0)), ("one frame", walk.slice(0..<1)),
+            ("two frames", walk.slice(0..<2)),
+            ("all NaN", with { t in
+                for f in t.t.indices { t.world[f] = Array(repeating: missing, count: Landmark.count) }
+            }),
+            ("all zero", still(walk.t)),
+            ("same time", with { $0.t = $0.t.map { _ in 1 } }),
+            ("doubled times", with { t in t.t = t.t.indices.map { Double($0 / 2) / 30 } }),
+            ("backwards", with { $0.t.reverse() }),
+            ("NaN time", with { $0.t[40] = .nan }),
+            ("infinite time", with { $0.t[$0.count - 1] = .infinity }),
+        ]
+        for (name, track) in odd {
+            let scores = scoreWalk(track, table: table)
+            XCTAssertEqual(scores.laws.count, 9, name)
+            for law in scores.laws { XCTAssertEqual(law.score == nil, law.reason != nil, name) }
+            if name != "infinite time" { XCTAssertNil(scores.overall, name) }
+        }
+        XCTAssertEqual(
+            scoreWalk(walk.slice(0..<0), table: table).laws[0].reason, "no front/back/diagonal view")
+        XCTAssertEqual(scoreWalk(walk.slice(0..<1), table: table).laws[0].reason, "not enough steps")
+    }
+}

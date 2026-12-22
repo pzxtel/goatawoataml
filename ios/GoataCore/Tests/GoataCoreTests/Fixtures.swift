@@ -21,6 +21,11 @@ enum Fixtures {
         FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".npz")
     }
 
+    static func json<T: Decodable>(_ name: String) throws -> T {
+        try JSONDecoder().decode(
+            T.self, from: Data(contentsOf: golden.appendingPathComponent(name + ".json")))
+    }
+
     struct RawCase {
         let name: String
         let raw: Track
@@ -39,7 +44,7 @@ enum Fixtures {
             .filter { $0.lastPathComponent.hasPrefix("raw_") && $0.pathExtension == "json" }
             .map { url in
                 let name = url.deletingPathExtension().lastPathComponent
-                let expected = try JSONDecoder().decode(Expected.self, from: Data(contentsOf: url))
+                let expected: Expected = try json(name)
                 return RawCase(
                     name: name, raw: try track(name),
                     pieces: try expected.pieces.indices.map { try track("\(name)_piece\($0)") })

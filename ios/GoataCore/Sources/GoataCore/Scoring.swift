@@ -1,0 +1,99 @@
+public struct LawResult: Equatable {
+    public let name: String
+    public let measurement: Double?
+    public let score: Double?
+    public let reason: String?  // why there is no score
+}
+
+public struct WalkScores {
+    public let laws: [LawResult]  // in law-table order
+    public let overall: Double?
+    public let overallLaws: [String]
+    public let nContacts: Int
+    public let viewsSeen: [String]
+}
+
+public enum ScoringError: Error { case unknownLaw(String) }
+
+/// Throws unless every law in the table has a measure.
+public func validate(_ table: LawTable) throws {
+    for law in table.laws where measureByLaw[law.name] == nil {
+        throw ScoringError.unknownLaw(law.name)
+    }
+}
+
+private func lawScore(_ law: LawSpec, _ measurement: Double) -> Double {
+    let fraction = (measurement - law.woataAt) / (law.goataAt - law.woataAt)
+    return 100 * min(max(fraction, 0), 1)
+}
+
+public func scoreWalk(_ track: Track, table: LawTable) -> WalkScores {
+    let body = bodyFrame(track)
+    let events = detectEvents(track, body)
+    let views = classifyViews(body)
+    let tooSlow = framesFor(seconds: 1, fps: track.fps) < table.minFps  // NaN passes
+
+    /// Time spent in `allowed` views. Each frame lasts until the next timestamp, so the
+    /// final one adds nothing.
+    func seconds(in allowed: [String]) -> Double {
+        views.indices.dropLast().reduce(0) { sum, f in
+            allowed.contains(views[f]) ? sum + (track.t[f + 1] - track.t[f]) : sum
+        }
+    }
+    // Inclusive cutoffs allow roundoff from subtracting shifted timestamps.
+    let latest = Double.maximum(abs(track.t.first ?? 0), abs(track.t.last ?? 0))
+    let tolerance = 4 * Double.maximum(1, latest).ulp
+
+    func score(_ law: LawSpec) -> LawResult {
+        func cantTell(_ reason: String) -> LawResult {
+            LawResult(name: law.name, measurement: nil, score: nil, reason: reason)
+        }
+        let frames = views.map(law.views.contains)
+        guard frames.contains(true) else {
+            return cantTell("no " + law.views.joined(separator: "/") + " view")
+        }
+        guard !tooSlow else { return cantTell("frame rate too low") }
+        let contacts = events.contacts.filter { frames[$0.frame] }
+        let enough = law.stepBased
+            ? [Foot.left, .right].allSatisfy { foot in
+                contacts.filter { $0.foot == foot }.count >= table.minContactsPerFoot
+            }
+            : seconds(in: law.views) >= table.minFrameLawSeconds - tolerance
+        guard events.contacts.count >= table.minContacts, enough else {
+            return cantTell("not enough steps")
+        }
+        let context = MeasureContext(
+            track: track, body: body, events: events, frames: frames, contacts: contacts)
+        guard let measurement = measureByLaw[law.name]?(context) else {
+            return cantTell(law.missingReason)
+        }
+        return LawResult(
+            name: law.name, measurement: measurement, score: lawScore(law, measurement),
+            reason: nil)
+    }
+
+    let laws = table.laws.map(score)
+    let counted = zip(table.laws, laws).compactMap { law, result in
+        law.experimental ? nil : result.score.map { (name: law.name, score: $0) }
+    }
+    return WalkScores(
+        laws: laws,
+        overall: counted.count >= table.minOverallLaws
+            ? counted.reduce(0) { $0 + $1.score } / Double(counted.count) : nil,
+        overallLaws: counted.map(\.name),
+        nContacts: events.contacts.count,
+        viewsSeen: table.views.filter {
+            seconds(in: [$0]) >= table.minViewSeconds - tolerance
+        })
+}
+
+public func lawLabel(_ score: Double?, table: LawTable) -> String {
+    guard let score else { return "cant_tell" }
+    return score >= table.lawGoataScore ? "goata" : "woata"
+}
+
+public func overallLabel(_ score: Double?, table: LawTable) -> String? {
+    guard let score else { return nil }
+    if score >= table.overallGoataScore { return "goata" }
+    return score <= table.overallWoataScore ? "woata" : "borderline"
+}

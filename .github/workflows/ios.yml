@@ -30,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.4.2
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2 # MediaPipe loads them
       - run: uv run --locked pytest
 
   app:

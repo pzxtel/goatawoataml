@@ -91,23 +91,26 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
         center.addObserver(
             forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil
         ) { [weak self] _ in
-            self?.report("The camera is paused.")
-            self?.queue.async { self?.resetLandmarker() }
+            guard let self else { return }
+            report("The camera is paused.")
+            queue.async { self.resetLandmarker() }
         }
         center.addObserver(
             forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil
         ) { [weak self] _ in
-            self?.report(nil)
-            self?.queue.async { self?.resetLandmarker() }
+            guard let self else { return }
+            report(nil)
+            queue.async { self.resetLandmarker() }
         }
         center.addObserver(
             forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil
         ) { [weak self] note in
+            guard let self else { return }
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
             if error?.code == .mediaServicesWereReset {
-                self?.sessionQueue.async { self?.session.startRunning() }
+                sessionQueue.async { self.session.startRunning() }
             } else {
-                self?.report("The camera stopped. Close the app and open it again.")
+                report("The camera stopped. Close the app and open it again.")
             }
         }
     }
@@ -152,8 +155,8 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
                 numPoses: 1,
                 liveStreamResultHandler: { [weak self] result, ms in
                     // After a failure the next detectAsync throws, and is handled there.
-                    guard case .success(let poses) = result else { return }
-                    self?.queue.async { self?.deliver(poses, ms: ms) }
+                    guard let self, case .success(let poses) = result else { return }
+                    queue.async { self.deliver(poses, ms: ms) }
                 })
             do {
                 landmarker = try PoseLandmarker(options: options)

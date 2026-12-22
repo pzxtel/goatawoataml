@@ -59,7 +59,7 @@ struct ReadoutView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 overall.padding([.horizontal, .top])
-                ScrollView { content.padding() }
+                ScrollView { content.padding(.horizontal).padding(.vertical, 8) }
                 Divider()
                 footer.padding(.horizontal).padding(.vertical, 8)
             }
@@ -74,9 +74,25 @@ struct ReadoutView: View {
             let label = overallLabel(scores.overall, table: table)
             Group {
                 if let score, let label {
-                    pair {
-                        Text("\(score)").font(.system(size: overallSize, weight: .bold))
-                        Text(label.uppercased()).font(.title.bold())
+                    let title = Text("Overall").font(.headline)
+                    let number = Text("\(score)").font(.system(size: overallSize, weight: .bold))
+                    // "Borderline" is wider than a small panel: shrink it, don't split it.
+                    let word = Text(label.uppercased()).font(.title.bold())
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 0) {
+                            title
+                            number
+                            word
+                        }
+                    } else {
+                        HStack(alignment: .lastTextBaseline) {
+                            number
+                            VStack(alignment: .leading, spacing: 0) {
+                                title
+                                word
+                            }
+                        }
                     }
                 } else {
                     Text("Can't tell overall").font(.title.bold())
@@ -90,7 +106,7 @@ struct ReadoutView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             if let problem {
                 Text(problem).font(.title3.bold())
             } else if scores == nil {
@@ -98,9 +114,7 @@ struct ReadoutView: View {
             }
             if unsavedCount > 0 {
                 Text(
-                    unsavedCount == 1
-                        ? "1 walk couldn't be saved. Keep the app open: it tries again after the next walk."
-                        : "\(unsavedCount) walks couldn't be saved. Keep the app open: it tries again after the next walk."
+                    "Walks not saved: \(unsavedCount). Keep the app open: it tries again after the next walk."
                 )
                 .font(.headline)
             }
@@ -133,7 +147,7 @@ struct ReadoutView: View {
         return pair {
             VStack(alignment: .leading) {
                 Text(law.label)
-                if let note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+                if let note { Text(note).font(.subheadline) }
             }
             if !typeSize.isAccessibilitySize { Spacer() }
             if let score {
@@ -143,7 +157,7 @@ struct ReadoutView: View {
                     Text("can't tell")
                     if let reason = result.reason { Text(reason).font(.subheadline) }
                 }
-                .foregroundStyle(.secondary)
+                .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
             }
         }
         .font(.title3)
@@ -168,7 +182,6 @@ struct ReadoutView: View {
                 let slow = { (rate: Double) in rate < table.minFps }
                 if slow(poseRate) { Text("Too slow for heel timing").bold() }
                 Text("\(wholeNumber(poseRate, label: slow) ?? 0) poses a second")
-                    .foregroundStyle(.secondary)
             }
         }
         .font(.subheadline)
@@ -196,7 +209,7 @@ struct RulesErrorView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("The scoring rules can't be read, so walks can't be scored.").font(.title2.bold())
                 Text("Install the app again.").font(.title3)
-                Text(String(describing: error)).font(.footnote).foregroundStyle(.secondary)
+                Text(String(describing: error)).font(.footnote)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()

@@ -65,6 +65,9 @@ def _event_frames(signal: np.ndarray, distance: float) -> np.ndarray:
     for start, stop in np.flatnonzero(edges).reshape(-1, 2):
         peaks, _ = find_peaks(signal[start:stop], prominence=0.05)
         candidates[start + peaks] = signal[start + peaks]
+    # Rank the heights: scipy's order for equal peaks is unstable. The later one wins.
+    peaks = np.flatnonzero(np.isfinite(candidates))
+    candidates[peaks[np.argsort(candidates[peaks], kind="stable")]] = np.arange(len(peaks))
     return find_peaks(candidates, distance=distance)[0]
 
 

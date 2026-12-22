@@ -5,7 +5,8 @@
 GoataWoataML is an open-source Windows command-line tool for studying gait. It uses
 MediaPipe Pose to turn a walking video into a 3D skeleton track and score it against
 GOATA (Greatest Of All Time Actions) movement rules. You can review and label walks
-and compare a trained model with the rules.
+and compare a trained model with the rules. An [iPhone app](#iphone-app) scores a
+walk live with the same rules.
 
 This project is not medical advice.
 
@@ -142,7 +143,8 @@ never identifies, matches or re-identifies people.
 ## Scoring laws
 
 Scores range from 0 (WOATA) to 100 (GOATA). A law reports “can't tell” with a
-reason when the camera view, step count or landmark visibility is insufficient.
+reason when the camera view, step count or landmark visibility is insufficient, or
+the pose rate is under 15 frames per second.
 Step-based laws need at least four foot contacts in supported views, with at
 least two per foot. The overall score averages the scored non-experimental laws
 and needs at least three. IABH is experimental and excluded from that average.
@@ -159,5 +161,178 @@ The thresholds are starting estimates. [Scoring rules](goata/laws.py)
 | Limb cadence | Correlation of forward and backward motion between opposite wrists and ankles | Side, diagonal |
 | Head control | Vertical and lateral head wobble relative to the pelvis, scaled by estimated body height | Front, back, side, diagonal |
 | IABH (inside ankle bone high, experimental) | Inward ankle offset from the heel-to-toe midpoint, scaled by foot length | Front, back |
+
+## iPhone app
+
+The app reads the back camera, draws a stick figure on the walker and scores the
+walk law by law while they walk. It saves each walk as the same skeleton-only
+record the PC tool uses. It has been built and tested only without a phone; the
+[checklist](#on-device-checklist) has not been run on an iPhone.
+
+It needs iOS 15 or later. A free Apple ID is enough; you don't need a Mac.
+
+### Get the .ipa
+
+The `.ipa` is the app file. GitHub builds it, without a signature.
+
+1. Sign in to GitHub and open the [`ios` runs for the app's
+   branch](../../actions/workflows/ios.yml?query=branch%3A2026-12-18-gait-analyzer-stage2).
+   Once that branch is merged, drop the branch filter.
+2. Open the latest run with a green tick.
+3. Under **Artifacts**, download `GoataWoataML-unsigned.ipa`. It is the `.ipa`
+   itself, not a zip.
+
+Artifacts expire after 90 days, GitHub's
+[default](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+
+### Install with AltStore
+
+A signer signs the app with your Apple ID and puts it on the phone. Type your
+Apple ID password only into the signer or Apple's own software.
+
+AltStore is a signer that runs on the phone, helped by AltServer on the PC.
+AltStore [needs iOS 17.4 or later](https://faq.altstore.io/release-notes/altstore).
+On 22 December 2026 its FAQ and release notes did not mention iOS 27, so iOS 27
+support is not confirmed there.
+
+Follow [AltStore's Windows
+instructions](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows).
+In short:
+
+1. Install iTunes from the Microsoft Store. iCloud is not needed.
+2. Install AltServer and run it as administrator.
+3. Connect the iPhone by USB, tap **Trust** on it, sign in to iTunes and turn on
+   Wi-Fi sync for the phone.
+4. Click the AltServer taskbar icon, choose **Install AltStore** and pick the
+   phone. Sign in with your Apple ID.
+5. On the iPhone, trust your Apple ID under **Settings → General → VPN & Device
+   Management** (the name varies between iOS versions).
+6. Turn on **Settings → Privacy & Security → Developer Mode**. The phone
+   restarts; then confirm and enter your passcode
+   ([Apple's steps](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)).
+7. On the iPhone, sign in to GitHub in Safari and download the `.ipa`. In
+   AltStore, open **My Apps**, tap **+** and choose it from Downloads. AltServer
+   must be running, with the phone on the same Wi-Fi or connected by USB.
+
+A free Apple ID allows [3 sideloaded apps at a time and each lasts 7
+days](https://faq.altstore.io/altstore-classic/your-altstore), and
+[10 App IDs a week](https://faq.altstore.io/altstore-classic/app-ids).
+
+### Or install with Sideloadly
+
+[Sideloadly](https://sideloadly.io/) installs the `.ipa` from the PC. Its
+[FAQ](https://sideloadly.io/faq.html) says it "should support" up to iOS 27+.
+It needs iTunes and iCloud downloaded from the links on its site; remove the
+Microsoft Store versions first. That conflicts with AltStore's step 1, so pick one
+signer.
+
+Connect the phone, drag the `.ipa` into Sideloadly, enter your Apple ID and start.
+Then trust your Apple ID and turn on Developer Mode as in steps 5 and 6.
+
+### Every 7 days
+
+An expired app does not open. Saved walks stay on the phone as long as you don't
+delete the app.
+
+- **AltStore:** keep AltServer running on the same Wi-Fi, or connect by USB, and
+  tap **Refresh All** in **My Apps**. Background refresh is not guaranteed. If
+  AltStore itself has expired, install it again from AltServer
+  [without deleting it](https://faq.altstore.io/altstore-classic/altserver).
+- **Sideloadly:** leave its auto-refresh on, or install the same `.ipa` again
+  over the app with the same Apple ID.
+
+**Deleting the app deletes its walks.**
+[Copy them to the PC](#copy-walks-to-the-pc) first. Don't use AltStore's
+**Deactivate** on it either, which removes the app from the phone.
+
+### Film a walk
+
+1. Put the phone still on a stand at hip height, portrait or landscape, and open
+   the app. Allow the camera.
+2. Walk with the whole body in view, feet included. In one go, walk towards the
+   phone and then across in front of it, so that both front-view and side-view
+   laws can be scored.
+
+Scores appear during the walk. A law that says **can't tell** gives a reason:
+`no … view` (walk in one of the named directions), `not enough steps`, `feet not
+visible`, `body not visible` or `frame rate too low`. The overall needs three
+scored laws.
+
+Leaving the picture ends the walk and saves it. Its scores stay under **Last
+walk**, and **Walks saved** goes up (a walk with a long tracking gap counts as
+more than one). The bottom line shows poses a second; under 15 it also says **Too
+slow for heel timing**.
+
+Keep the app on screen. The phone does not auto-lock while the camera runs, and
+locking it, switching apps or turning it ends the walk.
+
+### Copy walks to the PC
+
+The walks are in the app's `dataset` folder, visible in the iPhone's Files app
+under **On My iPhone → GoataWoataML**. With the [Apple Devices
+app](https://support.apple.com/en-us/120402) on the PC:
+
+1. Connect the iPhone by USB and open **Files** in Apple Devices.
+2. Select GoataWoataML, select `dataset`, click **Save** and choose a temporary
+   folder.
+3. Copy the `.npz` and `.json` files into this repository's `dataset/`. Each walk
+   needs both.
+
+If you would rather not install another Apple app, [iTunes file
+sharing](https://support.apple.com/en-us/120403) does the same job.
+
+```powershell
+uv run goata report
+uv run goata label
+```
+
+These records say `source: live`. `label` shows their skeletons without video.
+
+### App privacy
+
+A record holds the skeleton, scores and the walk metadata described
+[above](#walk-records-and-privacy). The app writes no video, photos or location.
+
+The pose library, MediaPipe, sends usage statistics to Google and [has no off
+switch](https://github.com/google-ai-edge/mediapipe/issues/6291). The app blocks
+the address they go to, but the refused connection attempt can still show Google
+the phone's IP address. The library in the PC tool contains the same reporting
+code, and it is not blocked there.
+
+### After updates
+
+After a major iOS update, update AltStore and AltServer (or Sideloadly), install
+the app again over the old one if it no longer opens, and run the checklist. A new
+signer can lag behind a new iOS by days or weeks.
+
+To build the app yourself, use the [`ios` workflow](.github/workflows/ios.yml);
+it is the build. It runs on pushes to `2026-12-18-gait-analyzer-stage2`. Manual
+and monthly runs start only once the workflow is on the default branch.
+
+### On-device checklist
+
+- [ ] The app installs, opens and asks for the camera. It shows "Walk past the
+  camera with your whole body in view." and soon a pose rate, about 30.
+- [ ] Someone walks past for 5 seconds or more. The stick figure sits on their
+  body, the dot says **Tracking**, and "not enough steps" gives way to scores.
+  (A figure but never **Tracking** is a bug: report it.)
+- [ ] From 2 to 3 m away the overall score is readable.
+- [ ] They leave the picture. It says **Not tracking**, the scores stay under
+  **Last walk** and **Walks saved** goes up by 1.
+- [ ] The pose rate stays at 15 a second or more.
+- [ ] The same walk with the phone level and then rolled about 10° gives Level
+  columns and Tail back within a few points.
+- [ ] Walking past also works in landscape, turned each way.
+- [ ] Turning the phone more than 2 seconds into a walk saves it and starts a new
+  one.
+- [ ] Pressing the side button during a walk, then unlocking: **Walks saved** has
+  gone up by 1 and the camera runs again.
+- [ ] Left open longer than the auto-lock time, the screen stays on.
+- [ ] With VoiceOver, each law row is read once, for example "Straight feet: 88
+  out of 100, goata."
+- [ ] In Files, `dataset` holds one `.npz` and one `.json` per saved walk and
+  nothing else.
+- [ ] The copied records pass `uv run goata report` and open in
+  `uv run goata label`.
 
 Created in [T3 Code](https://t3.codes).

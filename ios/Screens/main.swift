@@ -17,8 +17,7 @@ struct Shot {
     var size = CGSize(width: 320, height: 568)
     var type = DynamicTypeSize.large
     var dark = false
-    var end = false
-    var panelOnly = false
+    var scroll: CGFloat = 0  // 1 = the end
     let view: AnyView
 }
 
@@ -51,7 +50,7 @@ struct Shot {
     let trouble = ReadoutView(table: table, scores: front, problem: "The camera is paused.", unsavedCount: 1, savedCount: 3)
     return [
         Shot(name: "01-small-live", view: screen(live, figure: figure)),
-        Shot(name: "02-small-live-end", end: true, view: screen(live, figure: figure)),
+        Shot(name: "02-small-live-end", scroll: 1, view: screen(live, figure: figure)),
         Shot(name: "03-small-waiting", view: screen(waiting)),
         Shot(name: "04-small-not-enough-steps", view: screen(short, figure: figure)),
         Shot(name: "05-small-after-walk", view: screen(after)),
@@ -60,9 +59,12 @@ struct Shot {
         Shot(name: "08-small-paused-unsaved", view: screen(trouble)),
         Shot(name: "09-small-xxxlarge", type: .xxxLarge, view: screen(slow, figure: figure)),
         Shot(name: "10-small-largest-text", type: .accessibility5, view: screen(live, figure: figure)),
-        Shot(name: "11-small-largest-text-end", type: .accessibility5, end: true, view: screen(slow, figure: figure)),
+        Shot(name: "11-small-largest-text-end", type: .accessibility5, scroll: 1, view: screen(slow, figure: figure)),
         Shot(name: "12-small-largest-text-waiting", type: .accessibility5, view: screen(waiting)),
-        Shot(name: "13-largest-text-everything", size: CGSize(width: 320, height: 3400), type: .accessibility5, view: AnyView(live)),
+        Shot(name: "13a-small-largest-text-scrolled", type: .accessibility5, scroll: 0.12, view: screen(live, figure: figure)),
+        Shot(name: "13b-small-largest-text-scrolled", type: .accessibility5, scroll: 0.24, view: screen(live, figure: figure)),
+        Shot(name: "13c-small-largest-text-scrolled", type: .accessibility5, scroll: 0.79, view: screen(live, figure: figure)),
+        Shot(name: "13d-small-largest-text-scrolled", type: .accessibility5, scroll: 0.88, view: screen(live, figure: figure)),
         Shot(name: "14-large-live", size: big, view: screen(live, figure: figure)),
         Shot(name: "15-large-live-dark", size: big, dark: true, view: screen(live, figure: figure)),
         Shot(name: "16-large-waiting-dark", size: big, dark: true, view: screen(waiting)),
@@ -77,6 +79,15 @@ struct Shot {
 
 @MainActor func scrollViews(_ view: UIView) -> [UIScrollView] {
     (view as? UIScrollView).map { [$0] } ?? view.subviews.flatMap(scrollViews)
+}
+
+@MainActor func spoken(_ item: NSObject) -> [String] {
+    if item.isAccessibilityElement { return [item.accessibilityLabel ?? "-"] }
+    let count = item.accessibilityElementCount()
+    let children = count > 0 && count != NSNotFound
+        ? (0..<count).compactMap { item.accessibilityElement(at: $0) as? NSObject }
+        : (item as? UIView)?.subviews ?? []
+    return children.flatMap(spoken)
 }
 
 @MainActor func render(_ shot: Shot, _ scene: UIWindowScene) async {
@@ -99,12 +110,13 @@ struct Shot {
     try? await Task.sleep(nanoseconds: 700_000_000)
     for scroll in scrollViews(host.view) {
         print(shot.name, "size", w, h, "safe", host.view.safeAreaInsets.top, "scroll", scroll.frame.size, "content", scroll.contentSize)
-        if shot.end {
-            scroll.contentOffset.y = max(0, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)
+        if shot.scroll > 0 {
+            scroll.contentOffset.y = shot.scroll * max(0, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)
         }
     }
     try? await Task.sleep(nanoseconds: 300_000_000)
-    let format = UIGraphicsImageRendererFormat(); format.scale = 2
+    print(shot.name, "spoken", spoken(host.view))
+    let format = UIGraphicsImageRendererFormat(); format.scale = 2; format.preferredRange = .standard
     let png = UIGraphicsImageRenderer(size: shot.size, format: format).pngData { _ in
         window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
     }

@@ -1,11 +1,11 @@
-public struct LawResult: Equatable {
+public struct LawResult: Equatable, Sendable {
     public let name: String
     public let measurement: Double?
     public let score: Double?
     public let reason: String?  // why there is no score
 }
 
-public struct WalkScores {
+public struct WalkScores: Sendable {
     public let laws: [LawResult]  // in law-table order
     public let overall: Double?
     public let overallLaws: [String]

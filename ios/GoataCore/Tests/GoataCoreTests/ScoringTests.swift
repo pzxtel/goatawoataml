@@ -71,14 +71,13 @@ final class ScoringTests: XCTestCase {
     }
 
     func testUnknownLawIsAnError() throws {
-        XCTAssertNoThrow(try validate(table()))
         let json = try String(
             contentsOf: Fixtures.golden.appendingPathComponent("laws.json"), encoding: .utf8)
         let url = Fixtures.temporaryFile()
         defer { try? FileManager.default.removeItem(at: url) }
         try json.replacingOccurrences(of: "\"tail_back\"", with: "\"made_up\"")
             .write(to: url, atomically: true, encoding: .utf8)
-        XCTAssertThrowsError(try validate(LawTable.load(url))) {
+        XCTAssertThrowsError(try LawTable.load(url)) {
             guard case ScoringError.unknownLaw("made_up") = $0 else { return XCTFail("\($0)") }
         }
     }

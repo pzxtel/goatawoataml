@@ -16,9 +16,12 @@ public struct LawTable: Decodable, Sendable {
         overallWoataScore: Double
     public let laws: [LawSpec]
 
+    /// Throws on a law without a measure: scoring would only report it as "can't tell".
     public static func load(_ url: URL) throws -> LawTable {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return try decoder.decode(LawTable.self, from: Data(contentsOf: url))
+        let table = try decoder.decode(LawTable.self, from: Data(contentsOf: url))
+        try validate(table)
+        return table
     }
 }

@@ -1,0 +1,82 @@
+{
+  "duration_s" : 4.966666666666667,
+  "fps" : 30.000000000000107,
+  "group" : "",
+  "id" : "5a3f1c9e7b2d4e60a1c8f4d2b9e07361",
+  "labels" : {
+    "laws" : {
+      "head_control" : "goata",
+      "heel_away" : "cant_tell",
+      "iabh" : "goata",
+      "knee_tracking" : "goata",
+      "level_columns" : "goata",
+      "limb_cadence" : "cant_tell",
+      "narrow_base" : "goata",
+      "straight_feet" : "goata",
+      "tail_back" : "cant_tell"
+    },
+    "overall" : "goata"
+  },
+  "laws" : {
+    "head_control" : {
+      "measurement" : 0.001980257948129959,
+      "reason" : null,
+      "score" : 100
+    },
+    "heel_away" : {
+      "measurement" : null,
+      "reason" : "no side/diagonal view",
+      "score" : null
+    },
+    "iabh" : {
+      "measurement" : -0.0010395264569649434,
+      "reason" : null,
+      "score" : 100
+    },
+    "knee_tracking" : {
+      "measurement" : 0.048571101762397546,
+      "reason" : null,
+      "score" : 99.51428898237602
+    },
+    "level_columns" : {
+      "measurement" : 0.983842170115884,
+      "reason" : null,
+      "score" : 100
+    },
+    "limb_cadence" : {
+      "measurement" : null,
+      "reason" : "no side/diagonal view",
+      "score" : null
+    },
+    "narrow_base" : {
+      "measurement" : 0.5097354288035314,
+      "reason" : null,
+      "score" : 98.60922445663837
+    },
+    "straight_feet" : {
+      "measurement" : -0.394329562514971,
+      "reason" : null,
+      "score" : 100
+    },
+    "tail_back" : {
+      "measurement" : null,
+      "reason" : "no side/diagonal view",
+      "score" : null
+    }
+  },
+  "n_contacts" : 8,
+  "overall" : 99.62470268780288,
+  "overall_laws" : [
+    "straight_feet",
+    "narrow_base",
+    "knee_tracking",
+    "level_columns",
+    "head_control"
+  ],
+  "rules_version" : "2",
+  "source" : "live",
+  "trust" : "auto",
+  "views_seen" : [
+    "front"
+  ]
+}

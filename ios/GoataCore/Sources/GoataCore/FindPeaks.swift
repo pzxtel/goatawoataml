@@ -34,18 +34,19 @@ func findPeaks(_ x: [Double], prominence: Double? = nil, distance: Double? = nil
     }
 
     if let prominence {
+        // shortcut: equal peaks that all stay under the limit still cross the track each,
+        // keep a stack of bases if long still stretches get slow
         peaks = peaks.filter { peak in
-            /// Lowest sample on the way to a strictly higher one or the edge.
-            func base(_ side: some Sequence<Int>) -> Double {
-                var low = x[peak]
+            /// Whether `x` drops by `prominence` before a strictly higher sample or the edge.
+            func drops(_ side: some Sequence<Int>) -> Bool {
                 for i in side {
-                    guard x[i] <= x[peak] else { break }
-                    low = min(low, x[i])
+                    guard x[i] <= x[peak] else { return false }
+                    // Going on to the true base would cross the whole track when peaks are equal.
+                    if x[peak] - x[i] >= prominence { return true }
                 }
-                return low
+                return false
             }
-            let bases = (base((0..<peak).reversed()), base(peak + 1..<x.count))
-            return x[peak] - max(bases.0, bases.1) >= prominence
+            return drops((0..<peak).reversed()) && drops(peak + 1..<x.count)
         }
     }
     return peaks

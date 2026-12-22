@@ -89,13 +89,13 @@ public func detectEvents(_ track: Track, _ body: BodyFrame) -> GaitEvents {
             let midHip = (points[Landmark.leftHip] + points[Landmark.rightHip]) / 2
             return ((points[ankle] - midHip) * forward).sum()
         }
-        func contacts(_ values: [Double]) -> [Contact] {
+        func found(_ values: [Double]) -> [Contact] {
             eventFrames(values, distance: distance).map {
                 Contact(frame: $0, foot: foot, t: track.t[$0])
             }
         }
-        events.contacts += contacts(signal)
-        events.toeOffs += contacts(signal.map { -$0 })
+        events.contacts += found(signal)
+        events.toeOffs += found(signal.map { -$0 })
     }
 
     // Swift's sort is stable: left stays before right in the same frame.
@@ -110,9 +110,11 @@ public func stanceSlices(
 ) -> [Range<Int>] {
     let cap = wholeFrames(framesFor(seconds: 0.6, fps: fps), most: nFrames)
     let toeOffs = events.toeOffs.filter { $0.foot == foot }.map(\.frame)
+    var next = 0  // both lists are in frame order
     return events.contacts.filter { $0.foot == foot }.compactMap { contact in
         let start = contact.frame
-        let toeOff = toeOffs.first { $0 > start } ?? nFrames
+        while next < toeOffs.count, toeOffs[next] <= start { next += 1 }
+        let toeOff = next < toeOffs.count ? toeOffs[next] : nFrames
         let stop = min(start + cap, nFrames, toeOff)
         return 0 <= start && start < stop ? start..<stop : nil
     }

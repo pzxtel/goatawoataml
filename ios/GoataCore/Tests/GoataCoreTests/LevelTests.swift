@@ -23,6 +23,16 @@ final class LevelTests: XCTestCase {
         for (imageUp, gravity) in held {
             assertClose(gravityInCameraFrame(gravity, imageUp: imageUp), [0, 1, 0])
         }
+        // Rolled 10°, so image-right has a share of gravity and its sign matters.
+        let (s, c) = (sin(angle), cos(angle))
+        let rolled: [(ImageUp, SIMD3<Double>)] = [
+            (.deviceTop, [s, -c, 0]), (.deviceBottom, [-s, c, 0]),
+            (.deviceLeft, [c, s, 0]), (.deviceRight, [-c, -s, 0]),
+        ]
+        for (imageUp, gravity) in rolled {
+            assertClose(gravityInCameraFrame(gravity, imageUp: imageUp), [s, c, 0])
+        }
+        assertClose(gravityInCameraFrame([0, -c, -s], imageUp: .deviceTop), [0, c, s])
         // Screen facing the sky: the back camera looks down, along gravity.
         assertClose(gravityInCameraFrame([0, 0, -1], imageUp: .deviceTop), [0, 0, 1])
     }

@@ -54,6 +54,11 @@ private func smooth(
     }
 }
 
+/// Allows roundoff in inclusive comparisons of elapsed video times.
+func timeTolerance(from first: Double, to last: Double) -> Double {
+    4 * max(1, abs(first), abs(last)).ulp
+}
+
 /// Mask low-confidence and offscreen points, bridge brief hip gaps, and smooth.
 /// Bit for bit what goata/pose.py makes of the same raw skeleton.
 public func clean(
@@ -80,8 +85,7 @@ public func clean(
         for i in 0..<n { points.append(masked(raw, row, i, minVis)) }
     }
 
-    // Allow roundoff in inclusive comparisons of elapsed video times.
-    let tolerance = 4 * max(1, abs(t[0]), abs(t[t.count - 1])).ulp
+    let tolerance = timeTolerance(from: t[0], to: t[t.count - 1])
     var spans: [Range<Int>] = []
     var first = 0
     var start = 0

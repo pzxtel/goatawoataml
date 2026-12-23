@@ -73,7 +73,8 @@ The preview runs on screen only. Press **Q** to close it.
 
 ### Knee and foot arrows
 
-Each leg has two arrows, seen as if from above at an angle:
+Each leg has two arrows, seen as if from above at an angle. The side and top views of
+the label tool instead show them from the side and from straight above.
 
 - The arrow at the toe shows where the foot points, in the leg's colour.
 - The arrow at the knee shows where the knee points. It appears only when the knee
@@ -153,12 +154,14 @@ When the scoring rules change, score the saved walks again:
 uv run goata rescore
 ```
 
-It works from the saved skeletons, so it needs no video and also works for walks
-from the iPhone app. Give it a folder if yours isn't `dataset`. It overwrites the
+Until you run it, `label` and `train` refuse older walks, and `report` warns about
+them.
+
+`rescore` works from the saved skeletons, so it needs no video and also works for
+walks from the iPhone app. Give it a folder if yours isn't `dataset`. It overwrites the
 old scores, so copy `dataset/` first if you want to keep them. Hand labels stay,
 except labels for laws that have been renamed; it says how many walks lost some, and
-you can add them again with `label`. Until then `label` and `train` refuse older
-walks, and `report` warns about them. If any walk was scored by a newer version of
+you can add them again with `label`. If any walk was scored by a newer version of
 the tool, `rescore` changes nothing: update the tool.
 
 ## Walk records and privacy

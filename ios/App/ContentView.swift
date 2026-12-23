@@ -19,7 +19,8 @@ struct ContentView: View {
         ) {
             ZStack {
                 CameraPreview(session: camera.session, orientation: camera.orientation)
-                StickFigureView(landmarks: camera.landmarks, imageSize: camera.imageSize)
+                StickFigureView(
+                    landmarks: camera.landmarks, imageSize: camera.imageSize, arrows: model.arrows)
             }
         }
         .task { model.start(camera) }

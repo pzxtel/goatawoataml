@@ -5,7 +5,7 @@ public struct BodyFrame {
     public var left: [SIMD3<Double>]  // F horizontal unit vectors
 }
 
-public enum Foot: String { case left, right }
+public enum Foot: String, Sendable { case left, right }
 
 public struct Contact: Equatable {
     public let frame: Int

@@ -8,6 +8,8 @@ import UIKit
     /// Whether `readout` belongs to the open walk.
     @Published private(set) var isLive = false
     @Published private(set) var tracking = false
+    /// The latest frame's knee and foot directions; empty without a pose or gravity.
+    @Published private(set) var arrows: [LegArrows] = []
     @Published private(set) var savedCount = 0
     @Published private(set) var unsavedCount = 0
 
@@ -31,20 +33,22 @@ import UIKit
         self.store = store
         nonisolated(unsafe) let session = WalkSession(table: table)  // the camera's queue only
 
-        let handle: @Sendable ([SessionEvent]) -> Void = { [weak self] events in
+        let handle: @Sendable ([SessionEvent], [LegArrows]) -> Void = {
+            [weak self] events, arrows in
             for case .finished(let walks) in events { store.save(walks) }
             let tracking = session.isTracking
-            DispatchQueue.main.async { self?.show(events, tracking: tracking) }
+            DispatchQueue.main.async { self?.show(events, tracking: tracking, arrows: arrows) }
         }
         camera.onResult = { result in
+            let gravity = motion.gravity(at: result.hostTime, imageUp: result.imageUp)
             handle(
                 session.add(
                     PoseFrame(
                         t: result.t, world: result.world, image: result.image,
-                        visibility: result.visibility,
-                        gravity: motion.gravity(at: result.hostTime, imageUp: result.imageUp))))
+                        visibility: result.visibility, gravity: gravity)),
+                legArrows(world: result.world, visibility: result.visibility, gravity: gravity))
         }
-        camera.onStop = { handle([.finished(session.finish())]) }
+        camera.onStop = { handle([.finished(session.finish())], []) }
         camera.start()
     }
 
@@ -63,8 +67,9 @@ import UIKit
         }
     }
 
-    private func show(_ events: [SessionEvent], tracking: Bool) {
+    private func show(_ events: [SessionEvent], tracking: Bool, arrows: [LegArrows]) {
         if self.tracking != tracking { self.tracking = tracking }
+        if self.arrows != arrows { self.arrows = arrows }
         for event in events {
             switch event {
             case .readout(let scores):

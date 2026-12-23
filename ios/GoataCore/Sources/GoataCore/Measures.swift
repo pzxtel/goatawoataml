@@ -37,7 +37,7 @@ private let thighRangeDeg = (low: -2.0, high: 10.0)
 
 // MARK: Geometry
 
-private struct Leg {
+struct Leg {
     let outward: Double  // sign along the left axis
     let hip, knee, ankle, heel, toe: Int
 
@@ -55,7 +55,7 @@ private struct Leg {
 
 // Landmarks carry float32 precision. Metre-scale coordinates accumulate a few units
 // of rounding error through subtraction, axis smoothing and projection.
-private let roundoff = 8 * Double(Float.ulpOfOne)
+let roundoff = 8 * Double(Float.ulpOfOne)
 
 private func dot(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double { (a * b).sum() }
 

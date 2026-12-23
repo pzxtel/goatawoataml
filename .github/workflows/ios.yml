@@ -2,7 +2,7 @@ name: ios
 
 on:
   push:
-    branches: [master, 2026-12-18-gait-analyzer-stage2]
+    branches: [master, 2026-12-18-gait-analyzer-stage2, 2026-12-23-coaching-rules]
   workflow_dispatch:
   schedule:
     - cron: "0 6 1 * *" # monthly: catches a retired runner image or Xcode early

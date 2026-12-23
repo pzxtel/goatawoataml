@@ -3,6 +3,7 @@ import XCTest
 @testable import GoataCore
 
 final class RecordTests: XCTestCase {
+    private static let sampleId = "5a3f1c9e7b2d4e60a1c8f4d2b9e07361"
     private let folder = FileManager.default.temporaryDirectory
         .appendingPathComponent(UUID().uuidString)
 
@@ -96,6 +97,18 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(json["id"] as? String, meta.id)
     }
 
+    func testSavingTheSampleWritesTheSameBytes() throws {
+        let sample = Fixtures.golden.deletingLastPathComponent()
+            .appendingPathComponent("swift/\(Self.sampleId).npz")
+        let table = try table()
+        let track = try Track(npz: NPZ.read(sample))
+        let meta = newRecordMeta(
+            track: track, scores: scoreWalk(track, table: table), table: table, id: Self.sampleId)
+        try saveRecord(track, meta, dataset: folder)
+        let saved = folder.appendingPathComponent(sample.lastPathComponent)
+        XCTAssertTrue(try Data(contentsOf: saved) == Data(contentsOf: sample))
+    }
+
     /// Regenerates tests/fixtures/swift, which tests/test_swift_records.py loads.
     func testWriteSample() throws {
         guard let path = ProcessInfo.processInfo.environment["GOATA_WRITE_SWIFT_SAMPLE"],
@@ -105,7 +118,7 @@ final class RecordTests: XCTestCase {
         let track = try walk()
         let meta = newRecordMeta(
             track: track, scores: scoreWalk(track, table: table), table: table,
-            id: "5a3f1c9e7b2d4e60a1c8f4d2b9e07361")
+            id: Self.sampleId)
         try saveRecord(track, meta, dataset: URL(fileURLWithPath: path))
     }
 }

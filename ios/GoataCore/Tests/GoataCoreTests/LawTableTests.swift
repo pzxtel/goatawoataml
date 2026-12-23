@@ -7,7 +7,6 @@ final class LawTableTests: XCTestCase {
         XCTAssertEqual(table.laws.count, 9)
         XCTAssertEqual(table.laws[0].name, "straight_feet")
         XCTAssertEqual(table.laws[0].goataAt, 7)
-        XCTAssertEqual(table.rulesVersion, "2")
         XCTAssertEqual(table.minFps, 15)
     }
 

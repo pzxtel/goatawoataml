@@ -166,29 +166,4 @@ final class NPZTests: XCTestCase {
         XCTAssertThrowsError(try NPZ.write([("a", NDArray(shape: [3], values: [1], dtype: .f8))], to: file))
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
-
-    // np.savez only writes these past 4 GiB or 65535 entries, so build them by hand.
-    func testReadsZip64EndRecordAndExtraField() throws {
-        func le(_ value: Int, _ width: Int) -> [UInt8] {
-            (0..<width).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) }
-        }
-        var bytes = try written([("a", small)])
-        let end = bytes.count - 22
-        let central = Int(bytes[end + 16]) | Int(bytes[end + 17]) << 8
-        let size = Int(bytes[central + 20]) | Int(bytes[central + 21]) << 8
-        var entry = Array(bytes[central..<end])
-        entry.replaceSubrange(20..<28, with: le(0xffff_ffff, 4) + le(0xffff_ffff, 4))
-        entry.replaceSubrange(30..<32, with: le(28, 2))
-        entry.replaceSubrange(42..<46, with: le(0xffff_ffff, 4))
-        entry += le(1, 2) + le(24, 2) + le(size, 8) + le(size, 8) + le(0, 8)
-        bytes.removeSubrange(central...)
-        bytes += entry
-        let end64 = bytes.count
-        bytes += le(0x0606_4b50, 4) + le(44, 8) + le(45, 2) + le(45, 2) + le(0, 4) + le(0, 4)
-        bytes += le(1, 8) + le(1, 8) + le(entry.count, 8) + le(central, 8)
-        bytes += le(0x0706_4b50, 4) + le(0, 4) + le(end64, 8) + le(1, 4)
-        bytes += le(0x0605_4b50, 4) + le(0, 4) + le(0xffff, 2) + le(0xffff, 2)
-        bytes += le(0xffff_ffff, 4) + le(0xffff_ffff, 4) + le(0, 2)
-        assertSame(try read(bytes)["a"], small)
-    }
 }

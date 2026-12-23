@@ -24,8 +24,6 @@ public enum NPZ {
     private static let localSignature = 0x0403_4b50
     private static let centralSignature = 0x0201_4b50
     private static let endSignature = 0x0605_4b50
-    private static let end64Signature = 0x0606_4b50
-    private static let locatorSignature = 0x0706_4b50
     private static let magic: [UInt8] = [0x93] + Array("NUMPY".utf8)
 
     public static func read(_ url: URL) throws -> [String: NDArray] {
@@ -40,12 +38,7 @@ public enum NPZ {
             guard at >= 0, width <= bytes.count, at <= bytes.count - width else {
                 throw NPZError("truncated zip")
             }
-            var value: UInt64 = 0
-            for i in (0..<width).reversed() { value = value << 8 | UInt64(bytes[at + i]) }
-            // All ones marks a value held in the zip64 records.
-            if width < 8 && value == (1 << (8 * width)) - 1 { return -1 }
-            guard value <= UInt64(Int.max) else { throw NPZError("corrupt zip: value too large") }
-            return Int(value)
+            return (0..<width).reversed().reduce(0) { $0 << 8 | Int(bytes[at + $1]) }
         }
         func bounded(_ value: Int) throws -> Int {
             guard value >= 0, value <= bytes.count else {
@@ -67,18 +60,10 @@ public enum NPZ {
         guard end >= 0, bytes.count - end <= 22 + 0xffff else {
             throw NPZError("not a zip file, or truncated")
         }
-        var entries = try field(end + 10, 2)
-        var at = try field(end + 16, 4)
-        if try end >= 20 && field(end - 20, 4) == locatorSignature {
-            let end64 = try bounded(field(end - 12, 8))
-            guard try field(end64, 4) == end64Signature else {
-                throw NPZError("corrupt zip64 end record")
-            }
-            entries = try field(end64 + 32, 8)
-            at = try field(end64 + 48, 8)
-        }
-        entries = try bounded(entries)
-        at = try bounded(at)
+        // shortcut: no zip64 records, which numpy writes only past 4 GiB or 65535 arrays;
+        // such a file is reported as corrupt
+        let entries = try field(end + 10, 2)
+        var at = try bounded(field(end + 16, 4))
 
         var arrays: [String: NDArray] = [:]
         for _ in 0..<entries {
@@ -87,41 +72,19 @@ public enum NPZ {
             }
             let method = try field(at + 10, 2)
             let crc = Array(bytes[try bounded(at + 16)..<(try bounded(at + 20))])
-            var compressed = try field(at + 20, 4)
-            var size = try field(at + 24, 4)
+            let compressed = try field(at + 20, 4)
+            let size = try bounded(field(at + 24, 4))
             let nameLength = try bounded(field(at + 28, 2))
             let extraLength = try bounded(field(at + 30, 2))
             let commentLength = try bounded(field(at + 32, 2))
-            var local = try field(at + 42, 4)
+            let local = try bounded(field(at + 42, 4))
             let nameStart = try bounded(at + 46)
-            var extra = try bounded(nameStart + nameLength)
-            let extraEnd = try bounded(extra + extraLength)
-            let name = String(decoding: bytes[nameStart..<extra], as: UTF8.self)
-
-            while extra + 4 <= extraEnd {
-                let id = try field(extra, 2)
-                let length = try bounded(field(extra + 2, 2))
-                if id == 1 {  // zip64: only the fields marked above, in this order
-                    var value = extra + 4
-                    func next() throws -> Int {
-                        guard value + 8 <= extra + 4 + length else {
-                            throw NPZError("corrupt zip64 extra field")
-                        }
-                        defer { value += 8 }
-                        return try field(value, 8)
-                    }
-                    if size == -1 { size = try next() }
-                    if compressed == -1 { compressed = try next() }
-                    if local == -1 { local = try next() }
-                }
-                extra += 4 + length
-            }
+            let nameEnd = try bounded(nameStart + nameLength)
+            let name = String(decoding: bytes[nameStart..<nameEnd], as: UTF8.self)
 
             guard method == 0 else {
                 throw NPZError("'\(name)' is compressed; only stored entries are supported")
             }
-            size = try bounded(size)
-            local = try bounded(local)
             guard compressed == size, try field(local, 4) == localSignature else {
                 throw NPZError("corrupt zip entry '\(name)'")
             }
@@ -133,7 +96,7 @@ public enum NPZ {
             let key = name.hasSuffix(".npy") ? String(name.dropLast(4)) : name
             guard arrays[key] == nil else { throw NPZError("duplicate entry '\(name)'") }
             arrays[key] = try parse(Array(payload), name)
-            at = try bounded(extraEnd + commentLength)
+            at = try bounded(nameEnd + extraLength + commentLength)
         }
         return arrays
     }

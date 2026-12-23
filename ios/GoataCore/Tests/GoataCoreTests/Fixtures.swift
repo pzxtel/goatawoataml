@@ -10,6 +10,16 @@ func still(_ t: [Double], at point: SIMD3<Double> = .zero) -> Track {
         visibility: t.map { _ in Array(repeating: 1, count: Landmark.count) })
 }
 
+extension Track {
+    /// Frames in `r`, clipped to the track, retaining original timestamps.
+    func slice(_ r: Range<Int>) -> Track {
+        let frames = r.clamped(to: 0..<count)
+        return Track(
+            t: Array(t[frames]), world: Array(world[frames]), image: Array(image[frames]),
+            visibility: Array(visibility[frames]))
+    }
+}
+
 enum Fixtures {
     static let golden: URL = {
         var url = URL(fileURLWithPath: #filePath)

@@ -47,14 +47,6 @@ public struct Track: Equatable, Sendable {
     public var fps: Double { medianRate(t) }
 
     public var duration: Double { count > 0 ? t[count - 1] - t[0] : 0 }
-
-    /// Frames in `r`, clipped to the track, retaining original timestamps.
-    public func slice(_ r: Range<Int>) -> Track {
-        let frames = r.clamped(to: 0..<count)
-        return Track(
-            t: Array(t[frames]), world: Array(world[frames]), image: Array(image[frames]),
-            visibility: Array(visibility[frames]))
-    }
 }
 
 extension Track {

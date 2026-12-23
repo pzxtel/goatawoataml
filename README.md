@@ -108,7 +108,8 @@ walks. It excludes auto labels.
 To compare against the rules, provide trusted walks with overall labels from at
 least two people with distinct group codes. Their scores must use the current
 rules version. Each evaluation fold holds out one person's trusted walks and
-excludes that entire group from training. Every fold needs at least two classes
+excludes that entire group from training, along with every walk that has no group
+code, since it could be the same person's. Every fold needs at least two classes
 left to train on. The comparison reports model accuracy, rule accuracy and rule coverage
 on the same held-out walks. A final model can still be trained when evaluation
 is unavailable if the full training set has at least two classes.
@@ -122,7 +123,8 @@ and report.
 After changing the rules version, re-analyze the original clips into a fresh
 directory with `analyze --dataset` and pass that directory to `label`, `train`,
 and `report`. Label the trusted set again before training. Keep the earlier
-dataset if you want to compare the results.
+dataset if you want to compare the results. Walks from the iPhone app have no video,
+so they can't be re-analyzed.
 
 ## Walk records and privacy
 
@@ -139,6 +141,9 @@ Records contain no video, pixels, face images, source filenames, video paths or
 capture dates. Keep original clips outside `dataset/`. Trusted video paths live
 only in the Git-ignored `private/videos.json`, outside the dataset. The tool
 never identifies, matches or re-identifies people.
+
+MediaPipe itself sends usage statistics to Google. Assume this tool sends them too:
+nothing here blocks it ([more](#app-privacy)).
 
 ## Scoring laws
 
@@ -173,7 +178,9 @@ It needs iOS 15 or later. A free Apple ID is enough; you don't need a Mac.
 
 ### Get the .ipa
 
-The `.ipa` is the app file. GitHub builds it, without a signature.
+The `.ipa` is the app file. GitHub builds it, without a signature. For AltStore,
+download it on the iPhone in Safari, at step 7 below. For Sideloadly, download it on
+the PC.
 
 1. Sign in to GitHub and open the [`ios` runs for the app's
    branch](../../actions/workflows/ios.yml?query=branch%3A2026-12-18-gait-analyzer-stage2).
@@ -184,6 +191,7 @@ The `.ipa` is the app file. GitHub builds it, without a signature.
 
 Artifacts expire after 90 days, GitHub's
 [default](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+If there is no recent build, [run the workflow yourself](#after-updates).
 
 ### Install with AltStore
 
@@ -199,20 +207,28 @@ Follow [AltStore's Windows
 instructions](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows).
 In short:
 
-1. Install iTunes from the Microsoft Store. iCloud is not needed.
-2. Install AltServer and run it as administrator.
-3. Connect the iPhone by USB, tap **Trust** on it, sign in to iTunes and turn on
-   Wi-Fi sync for the phone.
-4. Click the AltServer taskbar icon, choose **Install AltStore** and pick the
-   phone. Sign in with your Apple ID.
+1. Install iTunes from the Microsoft Store. iCloud is not needed. AltStore's
+   [troubleshooting guide](https://faq.altstore.io/altstore-classic/troubleshooting-guide)
+   says the opposite: iTunes straight from Apple. Try that next if the phone isn't
+   found.
+2. Install AltServer and run it as administrator. If the Windows firewall asks, allow
+   it on private networks.
+3. Connect the iPhone by USB, tap **Trust** on it and sign in to iTunes. Click the
+   phone's icon in iTunes, then **Summary**, and under **Options** turn on syncing
+   over Wi-Fi.
+4. Click the AltServer icon at the right end of the taskbar (it may be behind the
+   **^** arrow), choose **Install AltStore** and pick the phone. Sign in with your
+   Apple ID.
 5. On the iPhone, trust your Apple ID under **Settings → General → VPN & Device
    Management** (the name varies between iOS versions).
 6. Turn on **Settings → Privacy & Security → Developer Mode**. The phone
    restarts; then confirm and enter your passcode
    ([Apple's steps](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)).
-7. On the iPhone, sign in to GitHub in Safari and download the `.ipa`. In
-   AltStore, open **My Apps**, tap **+** and choose it from Downloads. AltServer
-   must be running, with the phone on the same Wi-Fi or connected by USB.
+   The switch is normally missing until AltStore is on the phone. If it still isn't
+   there, open AltStore once and reopen Settings.
+7. On the iPhone, [download the `.ipa`](#get-the-ipa) in Safari. In AltStore, open
+   **My Apps**, tap **+** and choose it from Downloads. AltServer must be running,
+   with the phone on the same Wi-Fi or connected by USB.
 
 A free Apple ID allows [3 sideloaded apps at a time and each lasts 7
 days](https://faq.altstore.io/altstore-classic/your-altstore), and
@@ -227,7 +243,8 @@ Microsoft Store versions first. That conflicts with AltStore's step 1, so pick o
 signer.
 
 Connect the phone, drag the `.ipa` into Sideloadly, enter your Apple ID and start.
-Then trust your Apple ID and turn on Developer Mode as in steps 5 and 6.
+Then trust your Apple ID and turn on Developer Mode as in steps 5 and 6. If the first
+install fails asking for Developer Mode, turn it on and install again.
 
 ### Every 7 days
 
@@ -238,12 +255,15 @@ delete the app.
   tap **Refresh All** in **My Apps**. Background refresh is not guaranteed. If
   AltStore itself has expired, install it again from AltServer
   [without deleting it](https://faq.altstore.io/altstore-classic/altserver).
-- **Sideloadly:** leave its auto-refresh on, or install the same `.ipa` again
-  over the app with the same Apple ID.
+- **Sideloadly:** leave its auto-refresh on, with the PC running and the phone connected
+  by USB, or on the same Wi-Fi with step 3's Wi-Fi sync on. Or install the same `.ipa`
+  again over the app with the same Apple ID.
 
 **Deleting the app deletes its walks.**
-[Copy them to the PC](#copy-walks-to-the-pc) first. Don't use AltStore's
-**Deactivate** on it either, which removes the app from the phone.
+[Copy them to the PC](#copy-walks-to-the-pc) first, and before using AltStore's
+**Deactivate** too. That removes the app from the phone; AltStore says it [backs up the
+data and restores it](https://faq.altstore.io/altstore-classic/activating-apps), which
+is untested here.
 
 ### Film a walk
 
@@ -251,17 +271,19 @@ delete the app.
    the app. Allow the camera.
 2. Walk with the whole body in view, feet included. In one go, walk towards the
    phone and then across in front of it, so that both front-view and side-view
-   laws can be scored.
+   laws can be scored. Stay in view for at least 5 seconds. For a walk across, turn
+   the phone to landscape and stand it further back.
 
 Scores appear during the walk. A law that says **can't tell** gives a reason:
 `no … view` (walk in one of the named directions), `not enough steps`, `feet not
 visible`, `body not visible` or `frame rate too low`. The overall needs three
 scored laws.
 
-Leaving the picture ends the walk and saves it. Its scores stay under **Last
-walk**, and **Walks saved** goes up (a walk with a long tracking gap counts as
-more than one). The bottom line shows poses a second; under 15 it also says **Too
-slow for heel timing**.
+Leaving the picture ends the walk. So does losing sight of the hips for more than a
+quarter of a second, which splits one walk into two. Each part is saved only if it
+lasted at least 2 seconds; the app says nothing about splits or parts it drops. After
+a save the scores stay under **Last walk** and **Walks saved** goes up. The bottom
+line shows poses a second; under 15 it also says **Too slow for heel timing**.
 
 Keep the app on screen. The phone does not auto-lock while the camera runs, and
 locking it, switching apps or turning it ends the walk.
@@ -275,11 +297,17 @@ app](https://support.apple.com/en-us/120402) on the PC:
 1. Connect the iPhone by USB and open **Files** in Apple Devices.
 2. Select GoataWoataML, select `dataset`, click **Save** and choose a temporary
    folder.
-3. Copy the `.npz` and `.json` files into this repository's `dataset/`. Each walk
-   needs both.
+3. Copy the `.npz` and `.json` files into this repository's `dataset/`; create it if
+   it is missing. Each walk needs both files.
 
-If you would rather not install another Apple app, [iTunes file
-sharing](https://support.apple.com/en-us/120403) does the same job.
+**If Windows says the files already exist, choose Skip.** Walks stay on the phone, so
+every copy brings the old ones again, and replacing a `.json` erases the labels you
+gave it.
+
+Saving a whole folder this way is untested. If it doesn't work, try [iTunes file
+sharing](https://support.apple.com/en-us/120403), or use the iPhone's Files app to copy
+`dataset` to a USB drive or a cloud folder the PC can open. Check that the files are on
+the PC before you delete the app.
 
 ```powershell
 uv run goata report
@@ -296,8 +324,8 @@ A record holds the skeleton, scores and the walk metadata described
 The pose library, MediaPipe, sends usage statistics to Google and [has no off
 switch](https://github.com/google-ai-edge/mediapipe/issues/6291). The app blocks
 the address they go to, but the refused connection attempt can still show Google
-the phone's IP address. The library in the PC tool contains the same reporting
-code, and it is not blocked there.
+the phone's IP address. That report is about the Python package, which the PC tool
+uses, so assume the PC tool sends them too; it is not blocked there.
 
 ### After updates
 
@@ -306,8 +334,12 @@ the app again over the old one if it no longer opens, and run the checklist. A n
 signer can lag behind a new iOS by days or weeks.
 
 To build the app yourself, use the [`ios` workflow](.github/workflows/ios.yml);
-it is the build. It runs on pushes to `2026-12-18-gait-analyzer-stage2`. Manual
-and monthly runs start only once the workflow is on the default branch.
+it is the build. It runs on pushes to `master` and `2026-12-18-gait-analyzer-stage2`.
+Once it is on the default branch it also runs monthly and by hand: open it under
+**Actions** and click **Run workflow**. GitHub [stops monthly
+runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
+after 60 days without activity in the repository; click **Enable workflow** to start
+them again.
 
 ### On-device checklist
 

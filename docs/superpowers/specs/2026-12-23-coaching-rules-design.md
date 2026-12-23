@@ -1,7 +1,7 @@
 # GoataWoataML: coaching rules (rules version 3)
 
 Date: 2026-12-23
-Status: draft for approval
+Status: approved by the owner on 2026-12-23, including the ankle collapse change
 Builds on: the [Stage 1](2026-12-09-gait-analyzer-design.md) and
 [Stage 2](2026-12-18-gait-analyzer-stage2-design.md) designs. Their guardrails still hold.
 
@@ -23,11 +23,11 @@ Their critiques, and where each one lands:
 | Back chain dominance; shoulders over hips over knees from the side | **Tail back** becomes **Back chain / stack** |
 | Foot straight | Already scored, unchanged |
 | Foot direction from the second toe, not the big toe | Kept on the tracker's single toe point (owner) |
-| Inner ankle bone high, no ankle collapse on load | Stays the experimental, uncounted IABH law. The tracker has one point per ankle, so it can't see the inner ankle bone |
+| Inner ankle bone high, no ankle collapse on load | **IABH** becomes **Ankle collapse**, still experimental and uncounted. The tracker has one point per ankle, so it can't see the inner ankle bone |
 
 ## Goals
 
-1. The three law changes below, in both `goata/` and `ios/GoataCore`, as rules version 3.
+1. The four law changes below, in both `goata/` and `ios/GoataCore`, as rules version 3.
 2. Knee and foot arrows in `analyze --show`, the label tool and the iPhone app.
 3. An overall that weights the laws by coaching priority and how well each can be read.
 4. Walks saved under older rules can be brought up to date from their skeletons.
@@ -36,7 +36,8 @@ Their critiques, and where each one lands:
 
 - A second foot model, a second-toe estimate, or any pose model change.
 - Scoring the "corner" (knee turning in at push-off). Coaches want it, but nobody asked for it yet.
-- Changing the other seven laws or the overall cut-offs.
+- Changing the other six laws or the overall cut-offs.
+- A foot detector that finds the inner ankle bone. It's a possible later project.
 - Automatic threshold tuning. The owner still tunes `laws.py` from `goata report`.
 
 ## Anti-goals
@@ -48,9 +49,9 @@ Their critiques, and where each one lands:
 
 ## What the research found
 
-Four Sonnet agents searched the web on 2026-12-23. Reddit refused page reads, so its findings
-are search previews only. Much of the coaching detail comes from one coach's videos, some of it
-about running.
+Sonnet agents searched the web on 2026-12-23, and nine Reddit threads were read in a browser
+afterwards. Reddit repeated the same cues and changed nothing here. Much of the coaching detail comes
+from one coach's videos, some of it about running.
 
 - **Knee out is for loading only.** At release "the kneecap should point in" and the heel turns
   away ([Peiffer](https://www.instagram.com/p/DYbSAQEjNBl/)).
@@ -87,7 +88,7 @@ readings may be worse.
 
 ## Approaches
 
-1. **Fold into the current laws (chosen by the owner).** One new law, two reworked. Each fault
+1. **Fold into the current laws (chosen by the owner).** One new law, three reworked. Each fault
    counts about once. Trade-off: rows don't match the critique list one for one.
 2. **One law per critique.** Easy to check against the list, but one bad knee would lower the
    overall three times.
@@ -113,7 +114,7 @@ aren't "can't tell". It still needs at least 3 counted laws, whatever their weig
 | Narrow base, level columns, heel away, head control | 1 each | 10% each | Taught, but no coach calls them most important |
 | Knee vs foot | 0.5 | 5% | Friends' priority, but the least readable; same coaching law as the bow |
 | Limb cadence | 0.5 | 5% | No coach source ranks it |
-| IABH | not counted | 0% | Coaches rank it at the top, but the tracker can't see it |
+| Ankle collapse | not counted | 0% | Coaches rank the inner ankle at the top, but the tracker can't see it |
 
 Straight feet is 31% of a front-only overall, with the two knee laws at 23% together. Back chain /
 stack is 44% of a side-only one.
@@ -152,8 +153,8 @@ Both knee laws use it *(designer's call)*.
 ### New law: Knee vs foot (`knee_vs_foot`)
 
 - **Measurement:** degrees the knee points further out than the foot. Positive is outside.
-- **Knee direction, per frame:** the knee's offset at right angles from the hip-ankle line,
-  projected onto the ground, as an angle in the walker's forward/outward axes.
+- **Knee direction, per frame:** the knee's level offset from the point on the hip-ankle line at the
+  knee's height, as an angle in the walker's forward/outward axes.
 - **Foot direction, per frame:** heel to toe, projected the same way as in `toe_out_deg`.
 - **Readable frames:** seen from the walker's side, the knee is bent forward at least **10°** (180°
   minus the hip-knee-ankle angle in the forward/up plane), and every point is present. Sideways
@@ -180,7 +181,8 @@ They're related, so a badly caving knee lowers both.
 ### Reworked law: Back chain / stack (`back_chain`, was `tail_back`)
 
 - **When:** the moment the body passes over the foot. In each stance, that's the first frame where
-  the ankle is no longer ahead of mid-hip. Average the frames within 0.05 s either side.
+  the ankle is no longer ahead of mid-hip. Average the frames within 0.05 s either side. If tracking
+  was lost at that moment, the step isn't readable.
 - **Trunk:** mid-hip to mid-shoulder against vertical, forward positive. Allowed: **0° to 8°**.
 - **Thigh:** knee ahead of the same side's hip, as an angle from vertical. Allowed: **-2° to 10°**.
   A normal mid-stance bend puts the knee slightly ahead of the hip.
@@ -200,11 +202,26 @@ value. It's true only here. It goes in `laws.py`, the golden `laws.json` and the
 The old law gave an upright walker 38. This one gives 100 from upright to 8° forward, which settles
 the conflict between "stacked" and "crown forward".
 
+### Reworked law: Ankle collapse (`ankle_collapse`, was `iabh`)
+
+- **Measurement:** how far the ankle moves inward between landing and load, as a share of foot
+  length. Per frame, take the ankle's inward offset from the heel-toe midpoint divided by the
+  heel-toe length, as today. A step's value is its mean from 0.15 s to 0.30 s after contact minus its
+  mean over the first 0.05 s, cut short by that foot's toe-off.
+- **Why a change, not a position:** a steady tracker error mostly cancels out. In a
+  [landing study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11399566/), MediaPipe's knee angle was
+  about 19° off, but its change from contact only 0.2° off on average. Whether that holds for ankles
+  is unknown.
+- **Steps:** each foot needs at least 2 steps with a readable frame in both windows. The result is
+  the mean of the two feet's means.
+- **Thresholds:** 100 at 0, 0 at 0.10 (2.5 cm on a 25 cm foot).
+- Views, missing reason and the experimental flag are unchanged. It stays out of the overall.
+
 ### Names and order
 
 The laws whose meaning changes get new keys, so old labels can't be mistaken for the new meaning.
 The order is: straight feet, narrow base, knee vs foot, knee bow, level columns, back chain / stack,
-heel away, limb cadence, head control, IABH. The overall can now use nine laws.
+heel away, limb cadence, head control, ankle collapse. The overall can now use nine laws.
 
 ### Arrows
 
@@ -239,13 +256,22 @@ Old records lack the new law, so today the label tool and trainer would crash on
 - New command `goata rescore [DATASET]`: re-scores every record whose `rules_version` isn't current
   from its saved skeleton, and rewrites the measurements, scores, overall and version.
 - `auto` walks get fresh rule labels. `trusted` and `corrected` walks keep the overall label and the
-  labels of laws that still exist; labels of the two renamed laws are dropped, and the owner sets
+  labels of laws that still exist; labels of the three renamed laws are dropped, and the owner sets
   them again. A `corrected` walk's labels count as the owner's even where they match the old rules,
   because the owner saved that review *(designer's call)*.
 - `goata label` and `goata train` stop with "run `goata rescore`" if any record is out of date.
   `goata report` keeps working and gives the same advice in place of "Re-analyze old videos".
+- A record from **newer** rules than this tool is never rewritten: the command stops and says to
+  update the tool.
 
 This also makes later threshold tuning usable for phone walks, which have no video to re-analyze.
+
+### Close-up foot clip
+
+The README's recording steps gain an optional second clip per consenting walker: barefoot, phone near
+ankle height, feet and lower legs in view, about five steps towards the phone and five away. It isn't
+analyzed. The owner keeps it with the original videos, outside `dataset/`, as material for a later foot
+detector.
 
 ### Tests and fixtures
 
@@ -253,18 +279,20 @@ This also makes later threshold tuning usable for phone walks, which have no vid
   results: knee 10° outside scores 100, level 50, 10° inside 0; a straight leg is "can't tell"; a
   knee that turns in only after loading changes nothing.
 - Bow: 5° out, straight and 5° in score 100, 50 and 0.
-- Stack: upright and 5° forward score 100; 3° back scores 40; a stoop, a crouch and hips pushed
+- Stack: upright and 5° forward score 100; 3° back scores 40 (a dead straight
+  leg may lose a point); a stoop, a crouch and hips pushed
   forward lose points.
-- The golden walks cover all three laws with real scores, not only "can't tell", in both languages.
+- An ankle that is off by a constant amount scores 100; one that moves in 0.05 under load scores 50.
+- The golden walks cover all four laws with real scores, not only "can't tell", in both languages.
 - The overall uses the weights, leaves out "can't tell" laws, and still needs 3 counted laws.
 - Rescoring updates old records and keeps human labels. Blind review draws no arrows.
 - `RULES_VERSION` becomes "3", with fixtures regenerated in the order AGENTS.md gives.
-- The README describes the new laws, the arrows and `goata rescore`.
+- The README describes the new laws, the weights, the arrows, `goata rescore` and the close-up clip.
 
 ## Left to the builder
 
-- Arrow length, line widths, exact colours within each display's palette, and smoothing for the live
-  arrow.
+- Arrow length, line widths, exact colours within each display's palette, and whether the live arrow
+  needs smoothing.
 - How the live app passes levelled directions to the stick figure.
 - Growing the preview panel to fit ten rows.
 - Synthetic walker parameter names and which golden cases gain a bend.

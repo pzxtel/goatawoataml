@@ -51,6 +51,7 @@ import UIKit
     func cameraChanged(isRunning: Bool) {
         UIApplication.shared.isIdleTimerDisabled = isRunning
         isRunning ? motion.start() : motion.stop()
+        store?.save([])  // space may have been freed while the app was away
     }
 
     /// Saves the open walk before iOS suspends the app, and tries again any that failed to save.

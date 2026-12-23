@@ -209,8 +209,8 @@ In short:
 
 1. Install iTunes from the Microsoft Store. iCloud is not needed. AltStore's
    [troubleshooting guide](https://faq.altstore.io/altstore-classic/troubleshooting-guide)
-   says the opposite: iTunes straight from Apple. Try that next if the phone isn't
-   found.
+   says the opposite: iTunes and iCloud straight from Apple, with the Store versions
+   uninstalled first. Try that next if the phone isn't found.
 2. Install AltServer and run it as administrator. If the Windows firewall asks, allow
    it on private networks.
 3. Connect the iPhone by USB, tap **Trust** on it and sign in to iTunes. Click the
@@ -271,8 +271,9 @@ is untested here.
    the app. Allow the camera.
 2. Walk with the whole body in view, feet included. In one go, walk towards the
    phone and then across in front of it, so that both front-view and side-view
-   laws can be scored. Stay in view for at least 5 seconds. For a walk across, turn
-   the phone to landscape and stand it further back.
+   laws can be scored. Stay in view for at least 5 seconds. Landscape from further
+   back fits a walk across better; choose it before you start, because turning the
+   phone ends the walk.
 
 Scores appear during the walk. A law that says **can't tell** gives a reason:
 `no … view` (walk in one of the named directions), `not enough steps`, `feet not

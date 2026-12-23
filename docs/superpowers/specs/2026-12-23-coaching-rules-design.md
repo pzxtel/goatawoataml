@@ -29,7 +29,8 @@ Their critiques, and where each one lands:
 
 1. The three law changes below, in both `goata/` and `ios/GoataCore`, as rules version 3.
 2. Knee and foot arrows in `analyze --show`, the label tool and the iPhone app.
-3. Walks saved under older rules can be brought up to date from their skeletons.
+3. An overall that weights the laws by coaching priority and how well each can be read.
+4. Walks saved under older rules can be brought up to date from their skeletons.
 
 ## Non-goals
 
@@ -98,6 +99,49 @@ little toes: the likely gain is smaller than the tracker's own error, and live s
 is unproven. Phone walks keep no video, so they can't be upgraded later.
 
 ## Design
+
+### Weights in the overall
+
+Proposed after a second round of research. The overall becomes a weighted average of the scores that
+aren't "can't tell". It still needs at least 3 counted laws, whatever their weights.
+
+| Law | Weight | Share, front and side seen | Why |
+|---|---|---|---|
+| Straight feet | 2 | 20% | Coaches rank it first or second |
+| Back chain / stack | 2 | 20% | In one coach's top three; hip and trunk are the easiest parts to read |
+| Knee bow | 1 | 10% | Friends' priority; readable only roughly |
+| Narrow base, level columns, heel away, head control | 1 each | 10% each | Taught, but no coach calls them most important |
+| Knee vs foot | 0.5 | 5% | Friends' priority, but the least readable; same coaching law as the bow |
+| Limb cadence | 0.5 | 5% | No coach source ranks it |
+| IABH | not counted | 0% | Coaches rank it at the top, but the tracker can't see it |
+
+Straight feet is 31% of a front-only overall, with the two knee laws at 23% together. Back chain /
+stack is 44% of a side-only one.
+
+What the evidence says:
+
+- **Coaches** give no numbers. Inside ankle bone high is "A number one"
+  ([talk](https://www.youtube.com/watch?v=ahANKzcha6M)) and columns come "first and foremost" with
+  straight feet (same talk). [Movement Recode](https://movementrecode.com/what-is-goata/) names those
+  two plus back chain as its top three. These sources are one school, not independent evidence.
+- **A hobby app**, [goata-gpt](https://github.com/alfredliu9/goata-gpt), weights walks from TikTok
+  raters: ankle 20, feet 18, knee over pinky toe 16, heel 14, column shift 10, feet close 8, spine
+  stacked 8, the rest 6. Its author calls the thresholds estimates. It has no licence, so its code
+  can't be reused.
+- **Clinical gait scores** mostly add their items equally, for example the
+  [Edinburgh score](https://pmc.ncbi.nlm.nih.gov/articles/PMC8192632/). None validates weights for
+  healthy walkers. In health surveys, weighted and unweighted totals nearly matched, r = 0.97 to 0.99
+  ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9166415/)).
+- **Overlapping items** count double under equal weights
+  ([OECD handbook](https://www.oecd.org/content/dam/oecd/en/publications/reports/2008/08/handbook-on-constructing-composite-indicators-methodology-and-user-guide_g1gh9301/9789264043466-en.pdf)),
+  which is the case for the two knee laws.
+- **Readability.** Even a multi-camera system read knee rotation poorly: about 9° off, r about -0.2
+  ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11589150/)). That argues for not counting Knee vs
+  foot at all. It keeps half weight because the friends asked for points off, and because it goes
+  quiet when the knee can't be read.
+
+So the weights are three coarse steps, not percentages: the evidence supports an order, not exact
+numbers. Weights live in `laws.py` as a `weight` field and reach Swift through `laws.json`.
 
 ### Shared: the loading window
 
@@ -212,6 +256,7 @@ This also makes later threshold tuning usable for phone walks, which have no vid
 - Stack: upright and 5° forward score 100; 3° back scores 40; a stoop, a crouch and hips pushed
   forward lose points.
 - The golden walks cover all three laws with real scores, not only "can't tell", in both languages.
+- The overall uses the weights, leaves out "can't tell" laws, and still needs 3 counted laws.
 - Rescoring updates old records and keeps human labels. Blind review draws no arrows.
 - `RULES_VERSION` becomes "3", with fixtures regenerated in the order AGENTS.md gives.
 - The README describes the new laws, the arrows and `goata rescore`.
@@ -232,4 +277,6 @@ This also makes later threshold tuning usable for phone walks, which have no vid
   `goata report` shows poor agreement with trusted labels, mark the law experimental.
 - **Every threshold here is a starting guess.** Healthy walkers may score low on both knee laws by
   design, because the doctrine asks for more than normal anatomy gives.
-- **Knee laws are two of the six that a front view shows,** so they weigh a third of a front-only overall.
+- **The weights are a judgement, not a finding.** Revisit them once labelled walks show which laws
+  agree with the owner. `goata rescore` applies a change to saved walks.
+- **A one-sided view leans on one law:** back chain / stack is 44% of a side-only overall.

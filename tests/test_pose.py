@@ -1,6 +1,7 @@
 import os
 from contextlib import nullcontext
 from fractions import Fraction
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -86,6 +87,7 @@ def test_ensure_model_retries_failed_download_and_reuses_cache(monkeypatch, tmp_
             raise OSError('connection lost')
 
     monkeypatch.setattr(pose, 'urlretrieve', download)
+    monkeypatch.setattr(pose, 'MODEL_SHA256', sha256(b'model bytes').hexdigest())
     with pytest.raises(OSError, match='connection lost'):
         pose.ensure_model(models_dir)
     assert list(models_dir.iterdir()) == []
@@ -94,6 +96,25 @@ def test_ensure_model_retries_failed_download_and_reuses_cache(monkeypatch, tmp_
     assert path.read_bytes() == b'model bytes'
     assert pose.ensure_model(models_dir) == path
     assert len(downloads) == 2
+
+
+def test_ensure_model_rejects_an_unexpected_download_but_keeps_a_cached_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        pose, 'urlretrieve', lambda url, destination: Path(destination).write_bytes(b'other model'))
+    with pytest.raises(ValueError, match='Run the command again.*update GoataWoataML'):
+        pose.ensure_model(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+    cached = tmp_path / 'pose_landmarker_full.task'
+    cached.write_bytes(b'my own model')
+    assert pose.ensure_model(tmp_path) == cached
+    assert cached.read_bytes() == b'my own model'
+
+
+def test_phone_build_uses_the_same_model():
+    workflow = Path(__file__).parents[1] / '.github' / 'workflows' / 'ios.yml'
+    text = workflow.read_text(encoding='utf-8')
+    assert pose.MODEL_URL in text and pose.MODEL_SHA256 in text
 
 
 def test_extract_raw_preserves_timestamps_and_missing_rows(monkeypatch):

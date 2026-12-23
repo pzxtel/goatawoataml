@@ -1,5 +1,6 @@
 """Decode walking videos and prepare MediaPipe skeleton tracks."""
 
+import hashlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -16,10 +17,12 @@ MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
     "pose_landmarker_full/float16/latest/pose_landmarker_full.task"
 )
+# The model the phone app is built with. Another one can move the landmarks.
+MODEL_SHA256 = "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad"
 
 
 def ensure_model(models_dir: Path) -> Path:
-    """Cache the full landmarker model, publishing only completed downloads."""
+    """Cache the full landmarker model, publishing only complete downloads of the expected one."""
     model = models_dir / "pose_landmarker_full.task"
     if not model.is_file():
         models_dir.mkdir(parents=True, exist_ok=True)
@@ -27,6 +30,11 @@ def ensure_model(models_dir: Path) -> Path:
             pending = Path(temporary.name)
         try:
             urlretrieve(MODEL_URL, pending)
+            if hashlib.sha256(pending.read_bytes()).hexdigest() != MODEL_SHA256:
+                raise ValueError(
+                    "The downloaded pose model is not the expected one. Run the command again. "
+                    "If that doesn't help, the published model has changed: update GoataWoataML."
+                )
             pending.replace(model)
         finally:
             pending.unlink(missing_ok=True)

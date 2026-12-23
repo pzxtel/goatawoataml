@@ -1,21 +1,12 @@
 """Bring walks saved under older rules up to date from their skeletons."""
 
 import json
-import zipfile
-import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from goata.laws import LAWS, RULES_VERSION, score_walk
 from goata.record import load_record, new_record, save_meta
-
-# Everything a damaged walk can raise while being read or scored.
-_DAMAGE = (
-    OSError, ValueError, KeyError, TypeError, AttributeError, EOFError,
-    zipfile.BadZipFile, zlib.error,
-)
-
 
 @dataclass
 class Rescored:
@@ -66,12 +57,13 @@ def rescore(dataset: Path) -> Rescored:
     result = Rescored(0, 0, 0, [])
     walks = []
     # Read every version before writing: one newer walk means nothing may change.
+    # A damaged walk raises almost any type, and must never stop the rest.
     for path in sorted(dataset.glob("*.json")):
         try:
             meta = json.loads(path.read_text(encoding="utf-8"))
             walks.append((path.stem, _version(meta), meta))
-        except _DAMAGE as error:
-            result.failures.append(f"{path.stem}: {error}")
+        except Exception as error:
+            result.failures.append(f"{path.stem}: {type(error).__name__}: {error}")
     if any(version > int(RULES_VERSION) for _, version, _ in walks):
         raise ValueError(rules_problem([meta for *_, meta in walks], dataset))
 
@@ -82,6 +74,6 @@ def rescore(dataset: Path) -> Rescored:
         try:
             result.relabel += _rescore_walk(dataset, rec_id)
             result.updated += 1
-        except _DAMAGE as error:
-            result.failures.append(f"{rec_id}: {error}")
+        except Exception as error:
+            result.failures.append(f"{rec_id}: {type(error).__name__}: {error}")
     return result

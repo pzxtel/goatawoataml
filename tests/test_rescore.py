@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from shutil import copytree
 
+import numpy as np
 import pytest
 
 from goata.laws import score_walk
@@ -112,9 +113,11 @@ def test_newer_walk_stops_everything(tmp_path):
 
 @pytest.mark.parametrize("damage", [
     "missing npz", "truncated npz", "empty npz", "truncated json", "no labels", "copied walk",
+    "few landmarks",
 ])
 def test_damaged_walk_is_named_and_the_rest_updated(tmp_path, damage):
-    good, bad = save_walk(tmp_path), save_walk(tmp_path, "trusted", "p01")
+    # The damaged walk sorts first, so the good one proves the run carried on.
+    bad, good = sorted((save_walk(tmp_path, "trusted", "p01") for _ in range(2)), key=lambda r: r.id)
     make_old(tmp_path, good.id)
     make_old(tmp_path, bad.id)
     bad_id = bad.id
@@ -131,6 +134,10 @@ def test_damaged_walk_is_named_and_the_rest_updated(tmp_path, damage):
         data = json.loads(meta.read_text(encoding="utf-8"))
         del data["labels"]
         meta.write_text(json.dumps(data), encoding="utf-8")
+    elif damage == "few landmarks":
+        with np.load(skeleton) as arrays:
+            saved = dict(arrays)
+        np.savez_compressed(skeleton, **{**saved, "world": saved["world"][:, :5]})
     else:
         # A hand-made backup must never be written over the walk it was copied from.
         bad_id = f"{bad.id} - Copy"
@@ -144,6 +151,31 @@ def test_damaged_walk_is_named_and_the_rest_updated(tmp_path, damage):
     [failure] = result.failures
     assert failure.startswith(f"{bad_id}: ")
     assert {name: files(tmp_path)[name] for name in untouched} == untouched
+    assert load_record(tmp_path, good.id).meta["rules_version"] == "3"
+
+
+def test_failed_write_is_named_and_not_counted(tmp_path, monkeypatch):
+    bad, good = sorted((save_walk(tmp_path, "trusted", "p01") for _ in range(2)), key=lambda r: r.id)
+    make_old(tmp_path, bad.id)
+    make_old(tmp_path, good.id)
+    before = files(tmp_path)
+    replace = Path.replace
+
+    def locked(source, target):
+        if Path(target).name == f"{bad.id}.json":
+            raise PermissionError("file is locked")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+
+    result = rescore(tmp_path)
+
+    assert result == Rescored(
+        updated=1, current=0, relabel=1, failures=[f"{bad.id}: PermissionError: file is locked"],
+    )
+    after = files(tmp_path)
+    assert after.keys() == before.keys()
+    assert after[f"{bad.id}.json"] == before[f"{bad.id}.json"]
     assert load_record(tmp_path, good.id).meta["rules_version"] == "3"
 
 

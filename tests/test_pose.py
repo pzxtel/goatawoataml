@@ -1,8 +1,11 @@
 import os
+import socket
+import sys
 from contextlib import nullcontext
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
+from threading import Thread
 from types import SimpleNamespace
 
 import numpy as np
@@ -165,6 +168,32 @@ def test_extract_raw_preserves_timestamps_and_missing_rows(monkeypatch):
     assert all(frame is rgb for _, frame, _ in previews)
     assert previews[1][2] is None and previews[2][2] is None
     assert (previews[0][2] == 999).all()
+
+
+@pytest.mark.skipif(
+    sys.platform != 'win32' or not Path('models/pose_landmarker_full.task').is_file(),
+    reason='needs Windows and the downloaded pose model',
+)
+def test_mediapipe_statistics_go_to_the_dead_proxy(monkeypatch):
+    # A listener stands in for the dead proxy, so a MediaPipe that sends another way fails here.
+    requests = []
+    with socket.create_server(('127.0.0.1', 0)) as proxy:
+        proxy.settimeout(10)
+
+        def refuse():
+            client, _ = proxy.accept()
+            with client:
+                requests.append(client.recv(1024).split(b'\r\n')[0])
+                client.sendall(b'HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n')
+
+        listener = Thread(target=refuse, daemon=True)
+        listener.start()
+        monkeypatch.setattr(pose, 'DEAD_PROXY', f'127.0.0.1:{proxy.getsockname()[1]}')
+        rgb = np.zeros((240, 320, 3), dtype=np.uint8)
+        monkeypatch.setattr(pose, 'read_frames', lambda _: iter((n / 30, rgb) for n in range(3)))
+        pose.extract_raw(Path('walk.mov'), Path('models/pose_landmarker_full.task'))
+        listener.join(10)
+    assert requests == [b'CONNECT play.googleapis.com:443 HTTP/1.0']
 
 
 def test_low_visibility_becomes_nan_without_changing_source():

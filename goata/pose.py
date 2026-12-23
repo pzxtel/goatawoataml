@@ -1,6 +1,8 @@
 """Decode walking videos and prepare MediaPipe skeleton tracks."""
 
+import ctypes
 import hashlib
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -19,6 +21,7 @@ MODEL_URL = (
 )
 # The model the phone app is built with. Another one can move the landmarks.
 MODEL_SHA256 = "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad"
+DEAD_PROXY = "0.0.0.0:0"  # Windows refuses it at once; a dead port on 127.0.0.1 takes 2 s.
 
 
 def ensure_model(models_dir: Path) -> Path:
@@ -39,6 +42,22 @@ def ensure_model(models_dir: Path) -> Path:
         finally:
             pending.unlink(missing_ok=True)
     return model
+
+
+class _ProxyInfo(ctypes.Structure):
+    _fields_ = [("access", ctypes.c_ulong), ("proxy", ctypes.c_char_p), ("bypass", ctypes.c_char_p)]
+
+
+def _block_statistics() -> None:
+    """Stop MediaPipe reporting usage to Google, which it has no setting for.
+
+    It sends through WinINet, so give WinINet a dead proxy, in this process only.
+    """
+    # shortcut: Windows only, like this tool; MediaPipe sends another way on Linux and macOS
+    if sys.platform == "win32":
+        info = _ProxyInfo(3, DEAD_PROXY.encode(), None)  # 3: INTERNET_OPEN_TYPE_PROXY
+        # 38: INTERNET_OPTION_PROXY. oledll raises OSError if Windows refuses it.
+        ctypes.oledll.urlmon.UrlMkSetSessionOption(38, ctypes.byref(info), ctypes.sizeof(info), 0)
 
 
 class _UnsupportedRotation(ValueError):
@@ -90,6 +109,7 @@ def extract_raw(
     on_frame: Callable[[float, np.ndarray, np.ndarray | None], None] | None = None,
 ) -> Track:
     """Extract one time-aligned row per decoded frame."""
+    _block_statistics()
     # shortcut: MediaPipe picks and tracks the most prominent person;
     # real multi-person tracking comes with the live app
     options = vision.PoseLandmarkerOptions(

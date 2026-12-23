@@ -30,6 +30,6 @@ Open-source gait analyzer: scores how GOATA or WOATA a walk is, law by law, from
   2. In `ios/GoataCore`, set `GOATA_WRITE_SWIFT_SAMPLE` to the full path of `tests/fixtures/swift` and run `swift test --filter testWriteSample`; then unset it.
   3. `swift test` in `ios/GoataCore`
   4. `uv run pytest`
-- **No statistics from the app.** MediaPipe reports usage to Google; `NSPinnedDomains` in `ios/App/Info.plist` blocks it and `ios/ats-check.swift` proves that in every build. Keep both. The PC tool is not blocked.
+- **No usage statistics.** MediaPipe reports usage to Google; `NSPinnedDomains` in `ios/App/Info.plist` blocks it and `ios/ats-check.swift` proves that in every build. On the PC, `_block_statistics` in `goata/pose.py` blocks it on Windows; its test needs Windows and the model, so CI skips it: run `uv run pytest` on Windows after a MediaPipe update. Keep all of them.
 - **"Can't tell" over guessing.** A law the walker's view or visible landmarks can't support reports `can't tell` with a reason, never a number.
 - Coordinates are MediaPipe world landmarks: metres, origin mid-hip, x right, y down, z away from the camera.

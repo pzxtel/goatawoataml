@@ -142,8 +142,8 @@ capture dates. Keep original clips outside `dataset/`. Trusted video paths live
 only in the Git-ignored `private/videos.json`, outside the dataset. The tool
 never identifies, matches or re-identifies people.
 
-MediaPipe itself sends usage statistics to Google. Assume this tool sends them too:
-nothing here blocks it ([more](#app-privacy)).
+MediaPipe itself tries to send usage statistics to Google. On Windows this tool
+blocks them: nothing reaches Google. On Linux and macOS it doesn't.
 
 ## Scoring laws
 
@@ -325,8 +325,8 @@ A record holds the skeleton, scores and the walk metadata described
 The pose library, MediaPipe, sends usage statistics to Google and [has no off
 switch](https://github.com/google-ai-edge/mediapipe/issues/6291). The app blocks
 the address they go to, but the refused connection attempt can still show Google
-the phone's IP address. That report is about the Python package, which the PC tool
-uses, so assume the PC tool sends them too; it is not blocked there.
+the phone's IP address. The PC tool [blocks them
+too](#walk-records-and-privacy).
 
 ### After updates
 

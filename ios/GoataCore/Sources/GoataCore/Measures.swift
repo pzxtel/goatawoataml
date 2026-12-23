@@ -20,14 +20,20 @@ struct MeasureContext {
 let measureByLaw: [String: @Sendable (MeasureContext) -> Double?] = [
     "straight_feet": toeOutDeg,
     "narrow_base": stepWidthRatio,
-    "knee_tracking": kneeValgusDeg,
+    "knee_vs_foot": kneeVsFootDeg,
+    "knee_bow": kneeValgusDeg,
     "level_columns": columnTiltDeg,
-    "tail_back": trunkLeanDeg,
+    "back_chain": stackDepartureDeg,
     "heel_away": contactPitchDeg,
     "limb_cadence": limbSyncCorr,
     "head_control": headWobbleRatio,
-    "iabh": ankleDropRatio,
+    "ankle_collapse": ankleCollapseRatio,
 ]
+
+private let minKneeBendDeg = 10.0
+private let minStepsPerFoot = 2
+private let trunkRangeDeg = (low: 0.0, high: 8.0)
+private let thighRangeDeg = (low: -2.0, high: 10.0)
 
 // MARK: Geometry
 
@@ -63,6 +69,30 @@ private func angle(_ y: Double, _ x: Double) -> Double {
 /// `length` for dividing by, undefined where it is zero.
 private func nonzero(_ length: Double) -> Double { length > roundoff ? length : .nan }
 
+/// The knee's level offset from the hip-ankle line, all NaN unless the leg is bent forward.
+func kneeOffset(
+    hip: SIMD3<Double>, knee: SIMD3<Double>, ankle: SIMD3<Double>, forward: SIMD3<Double>
+) -> SIMD3<Double> {
+    let (thigh, shank, leg) = (knee - hip, ankle - knee, ankle - hip)
+    var drop = dot(leg, -up)
+    drop = abs(drop) > roundoff ? drop : .nan
+    let offset = thigh - leg * (dot(thigh, -up) / drop)
+    let (tf, td) = (dot(thigh, forward), dot(thigh, -up))
+    let (sf, sd) = (dot(shank, forward), dot(shank, -up))
+    let bend = atan2Deg(tf * sd - td * sf, td * sd + tf * sf)
+    return bend >= minKneeBendDeg ? offset : SIMD3(repeating: .nan)
+}
+
+/// Degrees the offset points further out than the foot, on the ground.
+func turnDeg(
+    _ offset: SIMD3<Double>, from foot: SIMD3<Double>, forward: SIMD3<Double>,
+    left: SIMD3<Double>, outward: Double
+) -> Double {
+    let (ko, kf) = (outward * dot(offset, left), dot(offset, forward))
+    let (fo, ff) = (outward * dot(foot, left), dot(foot, forward))
+    return angle(ko * ff - kf * fo, kf * ff + ko * fo)
+}
+
 // MARK: Statistics
 
 /// The samples where every signal is finite, or nil unless they are at least half of
@@ -85,6 +115,50 @@ private func covariance(_ x: [Double], _ y: [Double]) -> Double {
 
 private func correlation(_ x: [Double], _ y: [Double]) -> Double {
     covariance(x, y) / (covariance(x, x) * covariance(y, y)).squareRoot()
+}
+
+// MARK: Windows
+
+/// numpy's `spacing` allowance: keeps a frame on a cutoff on the same side whatever the time origin.
+private func timeTolerance(_ t: Double) -> Double { 4 * Double.maximum(1, abs(t)).ulp }
+
+/// numpy's left `searchsorted`, which sorts NaN last.
+private func firstIndex(in t: [Double], notBefore value: Double) -> Int {
+    var (low, high) = (0, t.count)
+    while low < high {
+        let middle = (low + high) / 2
+        if t[middle] < value || (value.isNaN && !t[middle].isNaN) {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    return low
+}
+
+/// In-view frames from `start` to `stop` seconds after a contact, ending at its toe-off.
+private func window(
+    _ ctx: MeasureContext, _ contact: Contact, _ start: Double, _ stop: Double
+) -> [Int] {
+    let bounds = [contact.t + start, contact.t + stop].map {
+        firstIndex(in: ctx.track.t, notBefore: $0 - timeTolerance($0))
+    }
+    var end = bounds[1]
+    if let toeOff = ctx.events.toeOffs.first(where: {
+        $0.foot == contact.foot && $0.frame > contact.frame
+    }) {
+        end = min(end, toeOff.frame)
+    }
+    return (bounds[0]..<max(bounds[0], end)).filter { ctx.frames[$0] }
+}
+
+/// Average of each foot's readable steps (not nil), then of the two feet.
+private func feetMean(_ ctx: MeasureContext, _ step: (Leg, Contact) -> Double?) -> Double? {
+    let means = [Foot.left, .right].compactMap { foot -> Double? in
+        let values = ctx.contacts.filter { $0.foot == foot }.compactMap { step(Leg(foot), $0) }
+        return values.count >= minStepsPerFoot ? mean(values) : nil
+    }
+    return means.count == 2 ? mean(means) : nil
 }
 
 // MARK: Measures
@@ -130,18 +204,13 @@ private func stepWidthRatio(_ ctx: MeasureContext) -> Double? {
 }
 
 private func kneeValgusDeg(_ ctx: MeasureContext) -> Double? {
-    let t = ctx.track.t
     let angles = [Foot.left, .right].flatMap { foot in
         let leg = Leg(foot)
-        var loading = Set<Int>()  // uneven frame times can make two windows overlap
+        var loading = Set<Int>()  // a frame two windows share counts once
         for contact in ctx.contacts where contact.foot == foot {
-            // Keep the end exclusive even when adding the time origin
-            // rounds the cutoff and its matching frame in opposite directions.
-            let cutoff = contact.t + 0.15
-            let stop = cutoff - 4 * Double.maximum(1, abs(cutoff)).ulp
-            loading.formUnion((contact.frame..<t.count).prefix { t[$0] < stop })
+            loading.formUnion(window(ctx, contact, 0, 0.30))
         }
-        return loading.sorted().filter { ctx.frames[$0] }.map { f in
+        return loading.sorted().map { f in
             // Signed angle from hip-ankle to hip-knee in (down, medial) axes.
             let hip = ctx.point(f, leg.hip)
             let (ankle, knee) = (ctx.point(f, leg.ankle) - hip, ctx.point(f, leg.knee) - hip)
@@ -165,15 +234,6 @@ private func columnTiltDeg(_ ctx: MeasureContext) -> Double? {
         roll(Landmark.leftShoulder, Landmark.rightShoulder),
         roll(Landmark.leftHip, Landmark.rightHip)
     ).map { max(mean($0[0]), mean($0[1])) }
-}
-
-private func trunkLeanDeg(_ ctx: MeasureContext) -> Double? {
-    usableMean(ctx.allowed.map { f in
-        let shoulders = ctx.point(f, Landmark.leftShoulder) + ctx.point(f, Landmark.rightShoulder)
-        let hips = ctx.point(f, Landmark.leftHip) + ctx.point(f, Landmark.rightHip)
-        let trunk = (shoulders - hips) / 2
-        return angle(dot(trunk, ctx.body.forward[f]), dot(trunk, up))
-    })
 }
 
 private func contactPitchDeg(_ ctx: MeasureContext) -> Double? {
@@ -214,10 +274,86 @@ private func headWobbleRatio(_ ctx: MeasureContext) -> Double? {
     }
 }
 
-private func ankleDropRatio(_ ctx: MeasureContext) -> Double? {
-    midstanceMean(ctx) { f, leg in
-        let (heel, toe) = (ctx.point(f, leg.heel), ctx.point(f, leg.toe))
-        let offset = ctx.point(f, leg.ankle) - (heel + toe) / 2
-        return -leg.outward * dot(offset, ctx.body.left[f]) / nonzero(length(toe - heel))
+private func kneeVsFootDeg(_ ctx: MeasureContext) -> Double? {
+    feetMean(ctx) { leg, contact in
+        let turns = window(ctx, contact, 0, 0.30).map { f in
+            let (forward, left) = (ctx.body.forward[f], ctx.body.left[f])
+            let offset = kneeOffset(
+                hip: ctx.point(f, leg.hip), knee: ctx.point(f, leg.knee),
+                ankle: ctx.point(f, leg.ankle), forward: forward)
+            return turnDeg(
+                offset, from: ctx.point(f, leg.toe) - ctx.point(f, leg.heel),
+                forward: forward, left: left, outward: leg.outward)
+        }.filter(\.isFinite)
+        return turns.count >= 2 ? mean(turns) : nil
+    }
+}
+
+/// How far trunk or thigh leaves its range as the body passes over the foot.
+private func stackDepartureDeg(_ ctx: MeasureContext) -> Double? {
+    let t = ctx.track.t
+    let events = GaitEvents(contacts: ctx.contacts, toeOffs: ctx.events.toeOffs)
+    let steps = [Foot.left, .right].flatMap { foot in
+        let leg = Leg(foot)
+        return stanceSlices(events, foot: foot, nFrames: ctx.track.count, fps: ctx.track.fps)
+            .map { stance -> Double in
+                // Both sides must be seen in view, so a gap over the passing moment finds nothing.
+                let ahead = stance.map { f in
+                    let hips = ctx.point(f, Landmark.leftHip) + ctx.point(f, Landmark.rightHip)
+                    return ctx.frames[f]
+                        ? dot(ctx.point(f, leg.ankle) - hips / 2, ctx.body.forward[f]) : .nan
+                }
+                guard let passed = ahead.indices.dropFirst().first(where: {
+                    ahead[$0 - 1] > roundoff && ahead[$0] <= roundoff
+                }) else { return .nan }
+                let passing = t[stance.lowerBound + passed]
+                let near = t.indices.filter {
+                    abs(t[$0] - passing) <= 0.05 + timeTolerance(passing) && ctx.frames[$0]
+                }
+                func departure(
+                    _ vertical: SIMD3<Double>, _ range: (low: Double, high: Double),
+                    _ segment: (Int) -> SIMD3<Double>
+                ) -> Double {
+                    let angles = near.map { f in
+                        let s = segment(f)
+                        return angle(dot(s, ctx.body.forward[f]), dot(s, vertical))
+                    }
+                    guard let a = usableMean(angles) else { return .nan }
+                    return a - min(max(a, range.low), range.high)
+                }
+                // The trunk is measured from straight up, the thigh from straight down.
+                let trunk = departure(up, trunkRangeDeg) { f in
+                    let shoulders = ctx.point(f, Landmark.leftShoulder)
+                        + ctx.point(f, Landmark.rightShoulder)
+                    let hips = ctx.point(f, Landmark.leftHip) + ctx.point(f, Landmark.rightHip)
+                    return (shoulders - hips) / 2
+                }
+                let thigh = departure(-up, thighRangeDeg) { f in
+                    ctx.point(f, leg.knee) - ctx.point(f, leg.hip)
+                }
+                // A comparison with NaN would let a missing part pass unnoticed.
+                if trunk.isNaN || thigh.isNaN { return .nan }
+                return abs(thigh) > abs(trunk) ? thigh : trunk
+            }
+    }
+    guard let steps = usable(steps)?[0] else { return nil }
+    let size = mean(steps.map { abs($0) })
+    return mean(steps) < 0 ? -size : size
+}
+
+/// The ankle's inward offset from the heel-toe midpoint, in foot lengths.
+private func ankleInward(_ ctx: MeasureContext, _ leg: Leg, _ f: Int) -> Double {
+    let (heel, toe) = (ctx.point(f, leg.heel), ctx.point(f, leg.toe))
+    let offset = ctx.point(f, leg.ankle) - (heel + toe) / 2
+    return -leg.outward * dot(offset, ctx.body.left[f]) / nonzero(length(toe - heel))
+}
+
+private func ankleCollapseRatio(_ ctx: MeasureContext) -> Double? {
+    feetMean(ctx) { leg, contact in
+        func inward(_ start: Double, _ stop: Double) -> [Double] {
+            window(ctx, contact, start, stop).map { ankleInward(ctx, leg, $0) }.filter(\.isFinite)
+        }
+        let (landing, loaded) = (inward(0, 0.05), inward(0.15, 0.30))
+        return landing.isEmpty || loaded.isEmpty ? nil : mean(loaded) - mean(landing)
     }
 }

@@ -4,9 +4,11 @@ import GoataCore
 final class LawTableTests: XCTestCase {
     func testLoadsLawTable() throws {
         let table = try LawTable.load(Fixtures.golden.appendingPathComponent("laws.json"))
-        XCTAssertEqual(table.laws.count, 9)
+        XCTAssertEqual(table.laws.count, 10)
         XCTAssertEqual(table.laws[0].name, "straight_feet")
         XCTAssertEqual(table.laws[0].goataAt, 7)
+        XCTAssertEqual(table.laws[0].weight, 2)
+        XCTAssertEqual(table.laws.filter(\.twoSided).map(\.name), ["back_chain"])
         XCTAssertEqual(table.minFps, 15)
     }
 

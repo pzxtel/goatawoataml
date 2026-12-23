@@ -2,9 +2,10 @@ import Foundation
 
 public struct LawSpec: Decodable, Sendable {
     public let name, label, unit, missingReason: String
-    public let goataAt, woataAt: Double
+    public let goataAt, woataAt, weight: Double
     public let views: [String]
     public let stepBased, experimental: Bool
+    public let twoSided: Bool  // score the measurement's size, whichever its sign
 }
 
 /// The thresholds and constants exported from goata/laws.py.

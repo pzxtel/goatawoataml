@@ -32,7 +32,8 @@ public func validate(_ table: LawTable) throws {
 }
 
 private func lawScore(_ law: LawSpec, _ measurement: Double) -> Double {
-    let fraction = (measurement - law.woataAt) / (law.goataAt - law.woataAt)
+    let m = law.twoSided ? abs(measurement) : measurement
+    let fraction = (m - law.woataAt) / (law.goataAt - law.woataAt)
     return 100 * min(max(fraction, 0), 1)
 }
 
@@ -45,7 +46,8 @@ public func scoreWalk(_ track: Track, table: LawTable) -> WalkScores {
     let body = bodyFrame(track)
     let events = detectEvents(track, body)
     let views = classifyViews(body)
-    let tooSlow = isTooSlow(fps: track.fps, table: table)
+    // A NaN time leaves no frame rate at all; Python raises there, the phone can't tell.
+    let tooSlow = isTooSlow(fps: track.fps, table: table) || (track.count > 1 && track.fps.isNaN)
 
     /// Time spent in `allowed` views. Each frame lasts until the next timestamp, so the
     /// final one adds nothing.
@@ -88,12 +90,14 @@ public func scoreWalk(_ track: Track, table: LawTable) -> WalkScores {
 
     let laws = table.laws.map(score)
     let counted = zip(table.laws, laws).compactMap { law, result in
-        law.experimental ? nil : result.score.map { (name: law.name, score: $0) }
+        law.experimental
+            ? nil : result.score.map { (name: law.name, weight: law.weight, score: $0) }
     }
     return WalkScores(
         laws: laws,
         overall: counted.count >= table.minOverallLaws
-            ? counted.reduce(0) { $0 + $1.score } / Double(counted.count) : nil,
+            ? counted.reduce(0) { $0 + $1.weight * $1.score }
+                / counted.reduce(0) { $0 + $1.weight } : nil,
         overallLaws: counted.map(\.name),
         nContacts: events.contacts.count,
         viewsSeen: table.views.filter {

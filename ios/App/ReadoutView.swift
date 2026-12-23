@@ -82,7 +82,7 @@ struct ReadoutView: View {
         }
         if unsavedCount > 0 {
             Text(
-                "Walks not saved: \(unsavedCount). Keep the app open: it tries again after the next walk."
+                "Walks not saved: \(unsavedCount). Free some storage: the app retries when you leave it."
             )
             .font(.headline)
         }

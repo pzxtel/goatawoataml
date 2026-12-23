@@ -53,10 +53,11 @@ import UIKit
         isRunning ? motion.start() : motion.stop()
     }
 
-    /// Saves the open walk before iOS suspends the app.
+    /// Saves the open walk before iOS suspends the app, and tries again any that failed to save.
     func enterBackground(_ camera: CameraPipeline) {
         let task = BackgroundTask()
         camera.enterBackground { [store] in
+            store?.save([])  // the camera saves nothing here if it had already stopped
             store?.afterSaves { DispatchQueue.main.async { task.end() } }
         }
     }

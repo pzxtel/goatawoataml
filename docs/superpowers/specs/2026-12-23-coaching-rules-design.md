@@ -80,7 +80,9 @@ frame) gave this spread, as a standard deviation:
 | 16° | 4° | 7° | 15° |
 
 So a nearly straight leg can't be read, and a normal loading bend can only be read roughly.
-MediaPipe's real steady error on walking is unknown.
+MediaPipe's real steady error on walking is unknown, and the simulation gives every axis the same
+error. From the front, the forward part of the bend is depth, MediaPipe's weakest axis, so real
+readings may be worse.
 
 ## Approaches
 
@@ -109,8 +111,10 @@ Both knee laws use it *(designer's call)*.
 - **Knee direction, per frame:** the knee's offset at right angles from the hip-ankle line,
   projected onto the ground, as an angle in the walker's forward/outward axes.
 - **Foot direction, per frame:** heel to toe, projected the same way as in `toe_out_deg`.
-- **Readable frames:** the knee is bent at least **10°** (180° minus the hip-knee-ankle angle),
-  its offset points forward, and every point is present.
+- **Readable frames:** seen from the walker's side, the knee is bent forward at least **10°** (180°
+  minus the hip-knee-ankle angle in the forward/up plane), and every point is present. Sideways
+  displacement doesn't count as bend *(designer's call)*: otherwise a straight leg that caves in
+  would read as a knee pointing 90° inwards.
 - **Steps:** a step's value is the mean difference over its readable loading frames. It needs at
   least 2 of them. Each foot needs at least 2 such steps, or the law is "can't tell". The result is
   the mean of the two feet's means.
@@ -192,7 +196,8 @@ Old records lack the new law, so today the label tool and trainer would crash on
   from its saved skeleton, and rewrites the measurements, scores, overall and version.
 - `auto` walks get fresh rule labels. `trusted` and `corrected` walks keep the overall label and the
   labels of laws that still exist; labels of the two renamed laws are dropped, and the owner sets
-  them again.
+  them again. A `corrected` walk's labels count as the owner's even where they match the old rules,
+  because the owner saved that review *(designer's call)*.
 - `goata label` and `goata train` stop with "run `goata rescore`" if any record is out of date.
   `goata report` keeps working and gives the same advice in place of "Re-analyze old videos".
 

@@ -10,6 +10,7 @@ from goata.laws import score_walk
 from goata.record import load_record, new_record, video_for
 from goata.track import LEFT_ANKLE
 from tests.synth import synth_walk
+from tests.test_rescore import make_old, save_walk
 
 
 @pytest.fixture
@@ -285,3 +286,53 @@ def test_analyze_group_help_describes_public_codes(capsys):
         main(["analyze", "--help"])
     assert exc.value.code == 0
     assert "public made-up code" in " ".join(capsys.readouterr().out.lower().split())
+
+
+def test_cli_rescore_reports_counts_and_lost_labels(tmp_path, capsys):
+    current, auto, human = save_walk(tmp_path), save_walk(tmp_path), save_walk(tmp_path, "trusted", "p01")
+    make_old(tmp_path, auto.id)
+    make_old(tmp_path, human.id)
+
+    assert main(["rescore", str(tmp_path)]) == 0
+    result = capsys.readouterr()
+    assert result.out == (
+        "Rescored 2 walks. 1 was already current.\n"
+        "1 hand-labelled walk lost labels for renamed laws. Add them again with: uv run goata label\n"
+    )
+    assert result.err == ""
+
+
+def test_cli_rescore_defaults_to_dataset_and_fails_on_a_damaged_walk(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    good, bad = save_walk(Path("dataset")), save_walk(Path("dataset"))
+    make_old(Path("dataset"), good.id)
+    make_old(Path("dataset"), bad.id)
+    (Path("dataset") / f"{bad.id}.npz").unlink()
+
+    assert main(["rescore"]) == 1
+    result = capsys.readouterr()
+    assert result.out == "Rescored 1 walk. 0 were already current.\n"
+    assert result.err.startswith(f"{bad.id}: ")
+
+
+def test_cli_rescore_stops_on_newer_walks(tmp_path, capsys):
+    make_old(tmp_path, save_walk(tmp_path).id, rules_version="4")
+
+    assert main(["rescore", str(tmp_path)]) == 1
+    result = capsys.readouterr()
+    assert result.out == ""
+    assert result.err == "1 walk was scored with newer rules than this tool (3). Update the tool.\n"
+
+
+def test_cli_train_stops_on_old_walks_before_training_or_writing(tmp_path, capsys, monkeypatch):
+    dataset, models = tmp_path / "walks", tmp_path / "models"
+    make_old(dataset, save_walk(dataset, "trusted", "p01").id)
+    monkeypatch.setattr("goata.model.train", lambda metas: pytest.fail("Trained on old walks"))
+
+    assert main(["train", str(dataset), "--models", str(models)]) == 1
+    result = capsys.readouterr()
+    assert result.out == ""
+    assert result.err == (
+        f'1 walk was scored with older rules. Run: uv run goata rescore "{dataset}"\n'
+    )
+    assert not models.exists()

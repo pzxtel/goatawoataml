@@ -17,6 +17,7 @@ from goata.gait import body_frame, detect_events
 from goata.laws import LAWS
 from goata.pose import read_frames
 from goata.record import WalkRecord, iter_metas, load_record, save_meta, video_for
+from goata.rescore import rules_problem
 
 _VIEWS = ("front", "side", "top")
 _LABELS = {"g": "goata", "w": "woata", "c": "cant_tell", "b": "borderline"}
@@ -379,6 +380,8 @@ def _review(session: LabelSession, video: Path | None) -> str | None:
 
 
 def run_label_tool(dataset: Path, private: Path) -> None:
+    if problem := rules_problem(iter_metas(dataset), dataset):
+        raise ValueError(problem)
     ids = label_queue(dataset)
     if not ids:
         print("No walks to label.")

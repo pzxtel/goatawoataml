@@ -33,14 +33,20 @@ def main(argv: list[str] | None = None) -> int:
     report = commands.add_parser("report", help="Show dataset coverage and calibration results")
     report.add_argument("dataset", metavar="DATASET", type=Path, nargs="?", default=Path("dataset"))
     report.add_argument("--models", type=Path, default=Path("models"))
+    rescoring = commands.add_parser("rescore", help="Score walks saved under older rules again")
+    rescoring.add_argument("dataset", metavar="DATASET", type=Path, nargs="?", default=Path("dataset"))
     args = parser.parse_args(argv)
 
     if args.command == "report":
         from goata.record import iter_metas
         from goata.report import build_report
+        from goata.rescore import rules_problem
 
         try:
-            print(build_report(list(iter_metas(args.dataset)), args.models))
+            metas = list(iter_metas(args.dataset))
+            if problem := rules_problem(metas, args.dataset):
+                print(problem)
+            print(build_report(metas, args.models))
         except (OSError, ValueError) as error:
             print(error, file=sys.stderr)
             return 1
@@ -49,10 +55,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "train":
         from goata.model import save_result, train
         from goata.record import iter_metas
+        from goata.rescore import rules_problem
 
         try:
             validate_models_dir(args.models, args.dataset)
-            result = train(list(iter_metas(args.dataset)))
+            metas = list(iter_metas(args.dataset))
+            if problem := rules_problem(metas, args.dataset):
+                raise ValueError(problem)
+            result = train(metas)
             save_result(result, args.models)
         except (OSError, ValueError) as error:
             print(error, file=sys.stderr)
@@ -75,6 +85,27 @@ def main(argv: list[str] | None = None) -> int:
         if result.model is None and (args.models / "model.joblib").exists():
             print("Kept the previously saved model and its report.")
         return 0
+
+    if args.command == "rescore":
+        from goata.rescore import rescore
+
+        try:
+            result = rescore(args.dataset)
+        except (OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 1
+        walks = "1 walk" if result.updated == 1 else f"{result.updated} walks"
+        were = "was" if result.current == 1 else "were"
+        print(f"Rescored {walks}. {result.current} {were} already current.")
+        if result.relabel:
+            walks = "walk" if result.relabel == 1 else "walks"
+            print(
+                f"{result.relabel} hand-labelled {walks} lost labels for renamed laws. "
+                "Add them again with: uv run goata label"
+            )
+        for failure in result.failures:
+            print(failure, file=sys.stderr)
+        return int(bool(result.failures))
 
     if args.command == "label":
         try:

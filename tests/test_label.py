@@ -12,6 +12,7 @@ from goata.laws import score_walk
 from goata.record import link_video, load_record, new_record, save_record
 from goata.track import LEFT_WRIST
 from tests.synth import synth_walk
+from tests.test_rescore import make_old, save_walk
 
 
 def _rec(trust="auto"):
@@ -256,3 +257,16 @@ def test_trusted_video_replays_with_track_and_pauses(tmp_path, monkeypatch):
 
     monkeypatch.setattr(plt, "show", review)
     assert main(["label", str(dataset), "--private", str(private)]) == 0
+
+
+@pytest.mark.parametrize(("version", "error"), [("2", "older rules"), ("4", "newer rules")])
+def test_label_cli_stops_on_outdated_walks_before_opening(tmp_path, monkeypatch, capsys, version, error):
+    dataset, private = tmp_path / "walks", tmp_path / "private"
+    make_old(dataset, save_walk(dataset, "trusted", "p01").id, rules_version=version)
+    saved = next(dataset.glob("*.json")).read_bytes()
+    monkeypatch.setattr("goata.label._review", lambda *args: pytest.fail("Opened a window"))
+
+    assert main(["label", str(dataset), "--private", str(private)]) == 1
+    assert error in capsys.readouterr().err
+    assert next(dataset.glob("*.json")).read_bytes() == saved
+    assert not private.exists()

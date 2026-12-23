@@ -44,7 +44,7 @@ def test_mixed_rules_versions_keep_agreement_and_quartiles_separate(tmp_path):
 
     report = build_report([third, first, second], tmp_path)
 
-    assert "Mixed rules versions: 1, 2. Re-analyze old videos before comparing" in report.splitlines()
+    assert "Mixed rules versions: 1, 2" in report.splitlines()
     assert "Agreement with trusted labels (rules version 1)\n  Straight feet: 1/1 (100%)" in report
     assert "Agreement with trusted labels (rules version 2)\n  Straight feet: 1/2 (50%)" in report
     assert (
@@ -111,3 +111,14 @@ def test_report_reads_saved_historical_model_report(tmp_path, capsys):
     assert "The model did not beat the rules." in historical
     assert "Top features by training-set permutation importance" in historical
     assert "straight_feet: 0.250" in historical
+
+
+def test_report_leads_with_the_rescore_advice_and_still_reports(tmp_path, capsys):
+    (tmp_path / "walk.json").write_text(json.dumps(_meta()), encoding="utf-8")
+
+    assert main(["report", str(tmp_path), "--models", str(tmp_path / "models")]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == f'1 walk was scored with older rules. Run: uv run goata rescore "{tmp_path}"'
+    assert lines[1] == "Walks by source and trust"
+    assert lines[-1] == "No saved model report"

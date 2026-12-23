@@ -57,8 +57,8 @@ def _evaluate(
     model_correct = 0
     for _, test_indices in LeaveOneGroupOut().split(rows[trusted], groups=groups[trusted]):
         held_out = trusted[test_indices]
-        # A corrected walk can belong to the same consenting person.
-        fit = groups != groups[held_out[0]]
+        # A corrected walk can belong to the same consenting person, and one without a group may.
+        fit = (groups != groups[held_out[0]]) & (groups != "")
         if len(set(labels[fit])) < 2:
             return None, "a held-out fold has fewer than two training classes"
         predictions = _fit(rows[fit], labels[fit]).predict(rows[held_out])

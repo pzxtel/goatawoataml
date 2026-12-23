@@ -109,6 +109,21 @@ def test_corrected_walks_from_other_people_can_rescue_folds():
 
 
 @pytest.mark.parametrize("group", ["", None, "  "])
+def test_walks_without_a_group_cannot_rescue_single_class_folds(group):
+    # They could be the held-out person's own.
+    metas = [
+        _meta(group="p01"),
+        _meta(22, "woata", "p02"),
+        _meta(group=group, trust="corrected"),
+        _meta(22, "woata", group, trust="corrected"),
+    ]
+    result = train(metas)
+    assert result.model is not None and result.n_train == 4
+    assert result.evaluation is None
+    assert "fewer than two" in result.message
+
+
+@pytest.mark.parametrize("group", ["", None, "  "])
 def test_missing_trusted_group_prevents_comparison(group):
     metas = _dataset(groups=3, per_group=15)
     metas[0]["group"] = group

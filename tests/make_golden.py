@@ -36,9 +36,9 @@ def law_table():
                 "step_based": law.step_based,
                 "experimental": law.experimental,
                 "unit": law.unit,
-                "missing_reason": (
-                    "feet not visible" if law.name in laws._FOOT_LAWS else "body not visible"
-                ),
+                "missing_reason": law.missing_reason,
+                "weight": law.weight,
+                "two_sided": law.two_sided,
             }
             for law in laws.LAWS
         ],
@@ -88,13 +88,16 @@ def write_track(name, track):
 
 def main():
     cases = {
-        "goata_front": synth_walk(yaw_deg=0),
+        "goata_front": synth_walk(yaw_deg=0, knee_forward=0.06, knee_out_deg=5),
         "woata_front": synth_walk(
             yaw_deg=0, toe_out_deg=25, step_width=0.30, valgus_deg=12,
-            shoulder_tilt_deg=9, head_bob=0.06,
+            shoulder_tilt_deg=9, head_bob=0.06, knee_forward=0.06, ankle_collapse=0.08,
         ),
-        "goata_side": synth_walk(yaw_deg=90),
-        "turning": synth_walk(n_steps=16, yaw_deg=0, turn_to_yaw=90),
+        "goata_side": synth_walk(yaw_deg=90, knee_forward=0.06, knee_out_deg=5),
+        "turning": synth_walk(
+            n_steps=16, yaw_deg=0, turn_to_yaw=90, trunk_lean_deg=-2, knee_forward=0.06,
+            knee_out_deg=5, ankle_collapse=0.03,
+        ),
     }
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
     write_json("laws", law_table())

@@ -28,17 +28,17 @@ def test_readout_lines():
     rec.meta["n_contacts"] = 9
     rec.meta["views_seen"] = ["front", "diagonal"]
     rec.meta["laws"]["straight_feet"]["score"] = 34.0
-    rec.meta["laws"]["iabh"]["score"] = -0.0
+    rec.meta["laws"]["ankle_collapse"]["score"] = -0.0
     rec.meta["overall"] = 68.0
-    rec.meta["overall_laws"] = ["straight_feet", "narrow_base", "knee_tracking", "level_columns", "head_control"]
+    rec.meta["overall_laws"] = ["straight_feet", "narrow_base", "knee_bow", "level_columns", "head_control"]
 
     lines = format_readout(rec).splitlines()
-    assert len(lines) == 11
+    assert len(lines) == 12
     assert lines[0] == "Walk 3f2a1b9c · 9 steps · views: front, diagonal"
-    assert lines[1] == "  Straight feet        34"
-    assert lines[5] == "  Tail back             —   can't tell (no side/diagonal view)"
-    assert lines[-2] == "  IABH (experimental)   0"
-    assert lines[-1] == "  Overall              68   (from 5 laws)"
+    assert lines[1] == "  Straight feet          34"
+    assert lines[6] == "  Back chain / stack      —   can't tell (no side/diagonal view)"
+    assert lines[-2] == "  Ankle collapse (exp)    0"
+    assert lines[-1] == "  Overall                68   (from 5 laws)"
 
 
 def test_missing_overall_with_two_visible_laws():
@@ -46,7 +46,7 @@ def test_missing_overall_with_two_visible_laws():
     rec = new_record(track, score_walk(track), "recorded", "auto")
     rec.meta["overall"] = None
     rec.meta["overall_laws"] = ["straight_feet", "head_control"]
-    assert format_readout(rec).splitlines()[-1] == "  Overall               —   can't tell"
+    assert format_readout(rec).splitlines()[-1] == "  Overall                 —   can't tell"
 
 
 @pytest.mark.parametrize("brief", [False, True], ids=["no-person", "brief-pose"])

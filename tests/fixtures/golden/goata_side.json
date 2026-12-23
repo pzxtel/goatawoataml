@@ -1,5 +1,5 @@
 {
-  "rules_version": "2",
+  "rules_version": "3",
   "laws": {
     "straight_feet": {
       "measurement": null,
@@ -11,7 +11,12 @@
       "score": null,
       "reason": "no front/back view"
     },
-    "knee_tracking": {
+    "knee_vs_foot": {
+      "measurement": null,
+      "score": null,
+      "reason": "no front/back view"
+    },
+    "knee_bow": {
       "measurement": null,
       "score": null,
       "reason": "no front/back view"
@@ -21,8 +26,8 @@
       "score": null,
       "reason": "no front/back view"
     },
-    "tail_back": {
-      "measurement": 5.0,
+    "back_chain": {
+      "measurement": 0.0,
       "score": 100.0,
       "reason": null
     },
@@ -41,7 +46,7 @@
       "score": 100.0,
       "reason": null
     },
-    "iabh": {
+    "ankle_collapse": {
       "measurement": null,
       "score": null,
       "reason": "no front/back view"

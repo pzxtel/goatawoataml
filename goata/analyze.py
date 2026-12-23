@@ -90,12 +90,12 @@ def format_readout(rec: WalkRecord) -> str:
         result = meta["laws"][law.name]
         score = result["score"]
         if score is None:
-            lines.append(f"  {law.label:<20}  —   can't tell ({result['reason']})")
+            lines.append(f"  {law.label:<22}  —   can't tell ({result['reason']})")
         else:
-            lines.append(f"  {law.label:<20}{score:>z3.0f}")
+            lines.append(f"  {law.label:<22}{score:>z3.0f}")
     overall = meta["overall"]
     if overall is None:
-        lines.append("  Overall               —   can't tell")
+        lines.append(f"  {'Overall':<22}  —   can't tell")
     else:
-        lines.append(f"  {'Overall':<20}{overall:>z3.0f}   (from {len(meta['overall_laws'])} laws)")
+        lines.append(f"  {'Overall':<22}{overall:>z3.0f}   (from {len(meta['overall_laws'])} laws)")
     return "\n".join(lines)

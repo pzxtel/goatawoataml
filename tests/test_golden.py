@@ -125,6 +125,12 @@ def test_missing_reasons_match_scoring(monkeypatch):
         assert scores.laws[law["name"]].reason == law["missing_reason"], law["name"]
 
 
+def test_turning_walk_scores_the_coaching_laws_partway():
+    scores = load_json("turning")["laws"]
+    for name in ("knee_vs_foot", "knee_bow", "back_chain", "ankle_collapse"):
+        assert 0 < scores[name]["score"] < 100, name
+
+
 def test_raw_cases_hit_their_gates():
     raw = load_track("raw_short_gap")
     hips = raw.world[:, [lm.LEFT_HIP, lm.RIGHT_HIP]]
@@ -136,8 +142,8 @@ def test_raw_cases_hit_their_gates():
     first, second = load_json("raw_hidden_feet")["pieces"]
     assert first["laws"]["straight_feet"]["reason"] == "not enough steps"
     assert second["laws"]["straight_feet"]["reason"] == "feet not visible"
-    assert second["laws"]["iabh"]["reason"] == "feet not visible"
-    assert second["laws"]["knee_tracking"]["reason"] == "body not visible"
+    assert second["laws"]["ankle_collapse"]["reason"] == "feet not visible"
+    assert second["laws"]["knee_vs_foot"]["reason"] == "knee direction unclear"
 
     long_gap = load_json("raw_long_gap")["pieces"]
     assert len(long_gap) == 2

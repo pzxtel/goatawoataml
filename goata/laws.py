@@ -3,7 +3,6 @@
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
-from statistics import mean
 
 import numpy as np
 
@@ -12,7 +11,7 @@ from goata.gait import body_frame, detect_events
 from goata.track import Track
 from goata.views import VIEWS, classify_views
 
-RULES_VERSION = "2"
+RULES_VERSION = "3"
 
 MIN_FPS = 15
 MIN_CONTACTS = 4
@@ -37,40 +36,54 @@ class Law:
     experimental: bool
     unit: str
     why: str
+    missing_reason: str = "body not visible"
+    weight: float = 1.0
+    two_sided: bool = False  # score the measurement's size, whichever its sign
 
 
 LAWS: tuple[Law, ...] = (
     Law("straight_feet", "Straight feet", measures.toe_out_deg, 7, 20,
         ("front", "back", "diagonal"), True, False, "deg",
-        "Starting guess: 7° allows modest natural toe-out and 20° marks pronounced toe-out."),
+        "Starting guess: 7° allows modest natural toe-out and 20° marks pronounced toe-out.",
+        missing_reason="feet not visible", weight=2),
     Law("narrow_base", "Narrow base", measures.step_width_ratio, 0.5, 1.2,
         ("front", "back"), True, False, "ratio",
-        "Starting guess: half a hip width approximates a fist and 1.2 hip widths marks a wide stance."),
-    Law("knee_tracking", "Knee tracking", measures.knee_valgus_deg, 0, 10,
+        "Starting guess: half a hip width approximates a fist and 1.2 hip widths marks a wide stance.",
+        missing_reason="feet not visible"),
+    Law("knee_vs_foot", "Knee vs foot", measures.knee_vs_foot_deg, 10, -10,
         ("front", "back"), True, False, "deg",
-        "Starting guess: 0° is aligned and 10° marks pronounced inward displacement."),
+        "Starting guess: 10° outside the foot is under half the 22.5° bow one GOATA video gives, "
+        "because the reading is rough and walking loads less than running.",
+        missing_reason="knee direction unclear", weight=0.5),
+    Law("knee_bow", "Knee bow", measures.knee_valgus_deg, -5, 5,
+        ("front", "back"), True, False, "deg",
+        "Starting guess: 5° bowed out to 5° caved in puts a straight leg halfway, "
+        "with a spread of about 3° among healthy adults."),
     Law("level_columns", "Level columns", measures.column_tilt_deg, 3, 8,
         ("front", "back"), False, False, "deg",
         "Starting guess: 3° allows a small tilt and 8° marks a clear departure from level."),
-    # shortcut: monotonic, so it doesn't penalise stooping; add an upper band once trusted labels show stooped walks
-    Law("tail_back", "Tail back", measures.trunk_lean_deg, 5, -3,
-        ("side", "diagonal"), False, False, "deg",
-        "Starting guess: 5° is a slight forward lean and -3° marks a backward lean."),
+    Law("back_chain", "Back chain / stack", measures.stack_departure_deg, 0, 5,
+        ("side", "diagonal"), True, False, "deg",
+        "Starting guess: trunk 0° to 8° and thigh -2° to 10° count as stacked, set from coaching cues "
+        "and normal walking studies, and 5° outside either range scores zero.",
+        weight=2, two_sided=True),
     Law("heel_away", "Heel away", measures.contact_pitch_deg, 5, 20,
         ("side", "diagonal"), True, False, "deg",
-        "Starting guess: 5° is close to flat at contact and 20° marks a steep heel strike."),
+        "Starting guess: 5° is close to flat at contact and 20° marks a steep heel strike.",
+        missing_reason="feet not visible"),
     Law("limb_cadence", "Limb cadence", measures.limb_sync_corr, 0.6, 0.0,
         ("side", "diagonal"), False, False, "correlation",
-        "Starting guess: 0.6 indicates substantial opposite-limb synchrony and 0 indicates no correlation."),
+        "Starting guess: 0.6 indicates substantial opposite-limb synchrony and 0 indicates no correlation.",
+        weight=0.5),
     Law("head_control", "Head control", measures.head_wobble_ratio, 0.01, 0.03,
         VIEWS, False, False, "ratio",
         "Starting guess: 1% of body height allows small wobble and 3% marks conspicuous motion."),
-    Law("iabh", "IABH (experimental)", measures.ankle_drop_ratio, 0.0, 0.15,
+    Law("ankle_collapse", "Ankle collapse (exp)", measures.ankle_collapse_ratio, 0.0, 0.10,
         ("front", "back"), True, True, "ratio",
-        "Starting guess: 0 is aligned and 15% of foot length marks a substantial inward offset."),
+        "Starting guess: no inward movement under load is ideal and 10% of foot length, "
+        "2.5 cm on a 25 cm foot, marks a collapse.",
+        missing_reason="feet not visible"),
 )
-
-_FOOT_LAWS = frozenset({"straight_feet", "narrow_base", "heel_away", "iabh"})
 
 
 @dataclass
@@ -91,6 +104,8 @@ class WalkScores:
 
 
 def law_score(law: Law, m: float) -> float:
+    if law.two_sided:
+        m = abs(m)
     fraction = (m - law.woata_at) / (law.goata_at - law.woata_at)
     return 100.0 * min(max(fraction, 0.0), 1.0)
 
@@ -142,7 +157,7 @@ def score_walk(track: Track) -> WalkScores:
                 ctx = measures.MeasureContext(track, body, events, frames, contacts)
                 measurement = law.measure(ctx)
                 if measurement is None:
-                    reason = "feet not visible" if law.name in _FOOT_LAWS else "body not visible"
+                    reason = law.missing_reason
                 else:
                     reason = None
                     score = law_score(law, measurement)
@@ -150,7 +165,11 @@ def score_walk(track: Track) -> WalkScores:
                         overall_scores[law.name] = score
         laws[law.name] = LawResult(law.name, measurement, score, reason)
 
-    overall = mean(overall_scores.values()) if len(overall_scores) >= MIN_OVERALL_LAWS else None
+    overall = None
+    if len(overall_scores) >= MIN_OVERALL_LAWS:
+        weights = {law.name: law.weight for law in LAWS}
+        total = sum(weights[name] * score for name, score in overall_scores.items())
+        overall = total / sum(weights[name] for name in overall_scores)
     return WalkScores(laws, overall, list(overall_scores), n_contacts, views_seen)
 
 

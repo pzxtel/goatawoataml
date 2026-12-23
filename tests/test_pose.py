@@ -220,7 +220,7 @@ def test_cropped_feet_cannot_be_scored_even_with_high_visibility():
     scores = score_walk(cleaned)
     assert scores.n_contacts == 16
     assert scores.laws['narrow_base'].score is not None
-    for name in ('straight_feet', 'heel_away', 'iabh'):
+    for name in ('straight_feet', 'heel_away', 'ankle_collapse'):
         result = scores.laws[name]
         assert result.score is None and result.measurement is None
         assert result.reason == 'feet not visible'

@@ -18,7 +18,7 @@ def ctx_for(track: Track) -> MeasureContext:
 def synth_raw(case: str) -> Track:
     """Float32 skeletons as the pose model would emit them, each with one defect."""
     walk = {
-        "noisy": {},
+        "noisy": {"knee_forward": 0.06, "knee_out_deg": 5},
         "short_gap": {"n_steps": 12},
         "long_gap": {"n_steps": 16, "yaw_deg": 90},
         "dup_vfr": {"fps": 40},

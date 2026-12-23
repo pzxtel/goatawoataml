@@ -1,5 +1,5 @@
 {
-  "rules_version": "2",
+  "rules_version": "3",
   "pieces": [
     {
       "start": 0,
@@ -43,7 +43,12 @@
           "score": null,
           "reason": "not enough steps"
         },
-        "knee_tracking": {
+        "knee_vs_foot": {
+          "measurement": null,
+          "score": null,
+          "reason": "not enough steps"
+        },
+        "knee_bow": {
           "measurement": null,
           "score": null,
           "reason": "not enough steps"
@@ -53,7 +58,7 @@
           "score": null,
           "reason": "not enough steps"
         },
-        "tail_back": {
+        "back_chain": {
           "measurement": null,
           "score": null,
           "reason": "no side/diagonal view"
@@ -73,7 +78,7 @@
           "score": null,
           "reason": "not enough steps"
         },
-        "iabh": {
+        "ankle_collapse": {
           "measurement": null,
           "score": null,
           "reason": "not enough steps"
@@ -155,7 +160,12 @@
           "score": 100.0,
           "reason": null
         },
-        "knee_tracking": {
+        "knee_vs_foot": {
+          "measurement": null,
+          "score": null,
+          "reason": "knee direction unclear"
+        },
+        "knee_bow": {
           "measurement": null,
           "score": null,
           "reason": "body not visible"
@@ -165,7 +175,7 @@
           "score": 100.0,
           "reason": null
         },
-        "tail_back": {
+        "back_chain": {
           "measurement": null,
           "score": null,
           "reason": "no side/diagonal view"
@@ -185,7 +195,7 @@
           "score": 100.0,
           "reason": null
         },
-        "iabh": {
+        "ankle_collapse": {
           "measurement": null,
           "score": null,
           "reason": "feet not visible"

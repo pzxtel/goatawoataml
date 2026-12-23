@@ -171,16 +171,11 @@ def step_width_ratio(ctx: MeasureContext) -> float | None:
 def knee_valgus_deg(ctx: MeasureContext) -> float | None:
     angles = []
     for foot in _FEET:
-        loading = np.zeros(len(ctx.track), bool)
+        loading = np.zeros(len(ctx.track), bool)  # a frame two windows share counts once
         for contact in _contacts(ctx):
             if contact.foot == foot.name:
-                # Keep the end exclusive even when adding the time origin
-                # rounds the cutoff and its matching frame in opposite directions.
-                cutoff = contact.t + 0.15
-                tolerance = 4 * np.spacing(max(1.0, abs(cutoff)))
-                stop = np.searchsorted(ctx.track.t, cutoff - tolerance)
-                loading[contact.frame:stop] = True
-        frames = loading & ctx.frames
+                loading[_window(ctx, contact, 0, 0.30)] = True
+        frames = np.flatnonzero(loading)
         hip, knee, ankle = _points(ctx, frames, foot.hip, foot.knee, foot.ankle)
         # Signed angle from hip-ankle to hip-knee in (down, medial) axes.
         medial = -foot.outward * ctx.body.left[frames]
@@ -203,14 +198,6 @@ def column_tilt_deg(ctx: MeasureContext) -> float | None:
     if not _enough(valid):
         return None
     return float(max(shoulders[valid].mean(), hips[valid].mean()))
-
-
-def trunk_lean_deg(ctx: MeasureContext) -> float | None:
-    sl, sr, hl, hr = _points(
-        ctx, ctx.frames, lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER, lm.LEFT_HIP, lm.RIGHT_HIP
-    )
-    trunk = (sl + sr - hl - hr) / 2
-    return _mean(_angle(_dot(trunk, ctx.body.forward[ctx.frames]), trunk @ UP))
 
 
 def contact_pitch_deg(ctx: MeasureContext) -> float | None:
@@ -325,13 +312,3 @@ def ankle_collapse_ratio(ctx: MeasureContext) -> float | None:
         return loaded.mean() - landing.mean() if landing.size and loaded.size else None
 
     return _feet_mean(ctx, step)
-
-
-def ankle_drop_ratio(ctx: MeasureContext) -> float | None:
-    means = []
-    for foot in _FEET:
-        mean = _mean(_ankle_inward(ctx, foot, _midstance(ctx, foot)))
-        if mean is None:
-            return None
-        means.append(mean)
-    return sum(means) / 2

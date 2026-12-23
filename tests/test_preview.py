@@ -5,9 +5,14 @@ import numpy as np
 import pytest
 
 from goata import preview
-from goata.laws import score_walk
+from goata.laws import LAWS, score_walk
 from goata.track import LEFT_HIP, LEFT_KNEE
 from tests.synth import synth_walk
+
+
+def test_panel_fits_every_law():
+    # The last law's reason must clear the footer's rule.
+    assert 126 + 33 * (len(LAWS) - 1) + 13 < preview._PANEL_HEIGHT - 43
 
 
 def test_partial_scores_grow_over_time():

@@ -42,7 +42,7 @@ def test_trusted_stays_trusted_and_blind_hides_scores():
     session = LabelSession(rec, blind=True)
     session.handle_key("g")
     lines = session.info_lines()
-    assert len(lines) == 10
+    assert len(lines) == 11
     assert lines[0] == "> Straight feet        goata"
     assert lines[-1] == "  Overall              "
     assert not any(c.isdigit() for line in lines for c in line)
@@ -51,7 +51,7 @@ def test_trusted_stays_trusted_and_blind_hides_scores():
     rec.meta["overall"] = 87.7
     lines = LabelSession(rec, blind=False).info_lines()
     assert lines[0] == "> Straight feet        goata  rule 100"
-    assert lines[5] == "  Heel away              rule can't tell"
+    assert lines[6] == "  Heel away              rule can't tell"
     assert lines[-1] == "  Overall                rule 88"
 
 

@@ -1,11 +1,13 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from goata import track as lm
 from goata.measures import (
-    ankle_collapse_ratio, ankle_drop_ratio, column_tilt_deg, contact_pitch_deg,
+    ankle_collapse_ratio, column_tilt_deg, contact_pitch_deg,
     head_wobble_ratio, knee_valgus_deg, knee_vs_foot_deg, limb_sync_corr,
-    stack_departure_deg, step_width_ratio, toe_out_deg, trunk_lean_deg,
+    stack_departure_deg, step_width_ratio, toe_out_deg,
 )
 from goata.views import classify_views
 from tests.synth import ctx_for, synth_walk
@@ -13,11 +15,10 @@ from tests.synth import ctx_for, synth_walk
 # These need two steps per foot, so one step per foot is not enough for them.
 TWO_STEPS = (knee_vs_foot_deg, ankle_collapse_ratio)
 ONE_STEP = (
-    toe_out_deg, step_width_ratio, knee_valgus_deg, contact_pitch_deg, ankle_drop_ratio,
-    stack_departure_deg,
+    toe_out_deg, step_width_ratio, knee_valgus_deg, contact_pitch_deg, stack_departure_deg,
 )
 STEP = ONE_STEP + TWO_STEPS
-FRAME = (column_tilt_deg, trunk_lean_deg, limb_sync_corr, head_wobble_ratio)
+FRAME = (column_tilt_deg, limb_sync_corr, head_wobble_ratio)
 
 
 @pytest.mark.parametrize("yaw", [0, 45])
@@ -39,12 +40,6 @@ def test_tilt():
     assert column_tilt_deg(ctx_for(synth_walk(shoulder_tilt_deg=6))) == pytest.approx(6, abs=1)
 
 
-@pytest.mark.parametrize("lean", [8, -4])
-def test_lean(lean):
-    ctx = ctx_for(synth_walk(yaw_deg=90, trunk_lean_deg=lean))
-    assert trunk_lean_deg(ctx) == pytest.approx(lean, abs=1)
-
-
 def test_pitch():
     assert contact_pitch_deg(ctx_for(synth_walk(contact_pitch_deg=20))) == pytest.approx(20, abs=3)
 
@@ -57,10 +52,6 @@ def test_sync():
 def test_head():
     assert head_wobble_ratio(ctx_for(synth_walk(head_bob=0.0))) < 0.005
     assert head_wobble_ratio(ctx_for(synth_walk(head_bob=0.05))) > 0.02
-
-
-def test_ankle_drop():
-    assert ankle_drop_ratio(ctx_for(synth_walk(ankle_drop=0.15))) == pytest.approx(0.15, abs=0.03)
 
 
 def test_missing_feet_gives_none():
@@ -111,26 +102,24 @@ def test_visibility_is_checked_on_allowed_frames_only(measure):
     assert measure(ctx) is None
 
 
-@pytest.mark.parametrize("measure", [toe_out_deg, ankle_drop_ratio])
-def test_missing_toe_off_checks_visibility_inside_capped_stance(measure):
+def test_missing_toe_off_checks_visibility_inside_capped_stance():
     ctx = ctx_for(synth_walk())
     ctx.contacts = ctx.contacts[:2]
     ctx.events.toe_offs.clear()
     # The middle thirds at 30 fps are [29, 35) and [44, 50).
     ctx.track.world[29:32, lm.LEFT_HEEL] = np.nan
     ctx.track.world[44:47, lm.RIGHT_HEEL] = np.nan
-    assert np.isfinite(measure(ctx))
+    assert np.isfinite(toe_out_deg(ctx))
     ctx.track.world[32, lm.LEFT_HEEL] = np.nan
     ctx.track.world[47, lm.RIGHT_HEEL] = np.nan
-    assert measure(ctx) is None
+    assert toe_out_deg(ctx) is None
 
 
-@pytest.mark.parametrize("measure", [toe_out_deg, ankle_drop_ratio])
-def test_midstance_needs_both_feet_even_with_unequal_counts(measure):
+def test_midstance_needs_both_feet_even_with_unequal_counts():
     ctx = ctx_for(synth_walk())
     ctx.contacts = ctx.contacts[:3]
     ctx.track.world[:, lm.RIGHT_FOOT_INDEX] = np.nan
-    assert measure(ctx) is None
+    assert toe_out_deg(ctx) is None
 
 
 def test_midstance_weights_feet_equally_and_uses_medial_sign():
@@ -139,7 +128,6 @@ def test_midstance_weights_feet_equally_and_uses_medial_sign():
     world = ctx.track.world
     world[:, lm.RIGHT_FOOT_INDEX] = world[:, lm.RIGHT_HEEL] + [-0.1, 0, -np.sqrt(0.03)]
     assert toe_out_deg(ctx) == pytest.approx(15)
-    assert ankle_drop_ratio(ctx) == pytest.approx(0.125)
 
 
 def test_turn_excludes_out_of_view_samples_inside_windows():
@@ -149,7 +137,6 @@ def test_turn_excludes_out_of_view_samples_inside_windows():
     # The last contact at 68 is frontal, but its midstance is diagonal.
     assert ctx.frames[68] and not ctx.frames[72]
     assert toe_out_deg(ctx) is None
-    assert ankle_drop_ratio(ctx) is None
     ctx.track.world[72, lm.RIGHT_KNEE, 0] += 1
     assert knee_valgus_deg(ctx) == pytest.approx(0, abs=1)
 
@@ -159,22 +146,25 @@ def test_loading_uses_elapsed_time_instead_of_nominal_fps():
     tr.t[25:] += 0.1
     ctx = ctx_for(tr)
     ctx.contacts = ctx.contacts[:1]
-    tr.world[25:, lm.LEFT_KNEE] = np.nan
+    # 0.30 s now ends at frame 29; nine nominal frames would reach 32.
+    tr.world[23:26, lm.LEFT_KNEE] = np.nan
+    tr.world[29:, lm.LEFT_KNEE] = np.nan
     assert knee_valgus_deg(ctx) == pytest.approx(0, abs=1)
-    tr.world[23:25, lm.LEFT_KNEE] = np.nan
+    tr.world[26, lm.LEFT_KNEE] = np.nan
     assert knee_valgus_deg(ctx) is None
 
 
+@pytest.mark.parametrize("measure", [knee_valgus_deg, knee_vs_foot_deg])
 @pytest.mark.parametrize("offset", [0.0, 0.607])
-def test_loading_excludes_exact_150_ms_boundary_at_any_time_origin(offset):
-    tr = synth_walk(n_steps=16, fps=60)
+def test_loading_excludes_exact_300_ms_boundary_at_any_time_origin(offset, measure):
+    tr = synth_walk(n_steps=16, fps=60, knee_forward=0.06)
     tr.t += offset
     ctx = ctx_for(tr)
     for contact in ctx.contacts:
-        # At 60 fps the ninth following frame is exactly at the cutoff.
+        # At 60 fps the 18th following frame is exactly at the cutoff.
         knee = lm.LEFT_KNEE if contact.foot == "left" else lm.RIGHT_KNEE
-        tr.world[contact.frame + 9, knee, 0] = 0
-    assert knee_valgus_deg(ctx) == pytest.approx(0, abs=1e-10)
+        tr.world[contact.frame + 18, knee, 0] = 0
+    assert measure(ctx) == pytest.approx(0, abs=1e-6)
 
 
 @pytest.mark.parametrize("measure", [contact_pitch_deg, step_width_ratio])
@@ -286,12 +276,33 @@ def test_knee_step_needs_two_readable_frames(readable, result):
     assert value is None if result is None else value == pytest.approx(result, abs=1e-6)
 
 
+def test_loading_ends_at_the_same_foots_toe_off():
+    ctx = bent(5)
+    contact = ctx.contacts[0]
+    lift = replace(contact, frame=contact.frame + 3, t=ctx.track.t[contact.frame + 3])
+    laws = (knee_vs_foot_deg, knee_valgus_deg)
+    expected = [law(ctx) for law in laws]
+    ctx.track.world[since(ctx, contact, 0.10, 0.30), KNEE[contact.foot], 0] += 0.1
+    assert all(abs(law(ctx) - value) > 0.1 for law, value in zip(laws, expected))
+    ctx.events.toe_offs.append(lift)
+    ctx.events.toe_offs.sort(key=lambda event: event.frame)
+    assert [law(ctx) for law in laws] == pytest.approx(expected, abs=1e-6)
+
+
 @pytest.mark.parametrize(("lean", "knee", "expected"), [
     (0, 0.06, 0), (5, 0.06, 0), (8, 0.06, 0), (-3, 0.06, -3), (11, 0.06, 3),
     (5, 0.12, 3.35), (5, -0.05, -5.92),
 ])
 def test_stack(lean, knee, expected):
     ctx = ctx_for(synth_walk(yaw_deg=90, trunk_lean_deg=lean, knee_forward=knee))
+    assert stack_departure_deg(ctx) == pytest.approx(expected, abs=0.02)
+
+
+# Only the trunk cases: a thigh outside its range depends on where a frame falls at the passing.
+@pytest.mark.parametrize("fps", [15, 60])
+@pytest.mark.parametrize(("lean", "expected"), [(0, 0), (5, 0), (8, 0), (-3, -3), (11, 3)])
+def test_stack_at_other_frame_rates(lean, expected, fps):
+    ctx = ctx_for(synth_walk(yaw_deg=90, trunk_lean_deg=lean, knee_forward=0.06, fps=fps))
     assert stack_departure_deg(ctx) == pytest.approx(expected, abs=0.02)
 
 

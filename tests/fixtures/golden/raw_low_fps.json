@@ -1,5 +1,5 @@
 {
-  "rules_version": "2",
+  "rules_version": "3",
   "pieces": [
     {
       "start": 0,
@@ -147,7 +147,12 @@
           "score": null,
           "reason": "frame rate too low"
         },
-        "knee_tracking": {
+        "knee_vs_foot": {
+          "measurement": null,
+          "score": null,
+          "reason": "frame rate too low"
+        },
+        "knee_bow": {
           "measurement": null,
           "score": null,
           "reason": "frame rate too low"
@@ -157,7 +162,7 @@
           "score": null,
           "reason": "frame rate too low"
         },
-        "tail_back": {
+        "back_chain": {
           "measurement": null,
           "score": null,
           "reason": "frame rate too low"
@@ -177,7 +182,7 @@
           "score": null,
           "reason": "frame rate too low"
         },
-        "iabh": {
+        "ankle_collapse": {
           "measurement": null,
           "score": null,
           "reason": "frame rate too low"

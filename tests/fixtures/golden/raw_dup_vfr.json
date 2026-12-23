@@ -1,5 +1,5 @@
 {
-  "rules_version": "2",
+  "rules_version": "3",
   "pieces": [
     {
       "start": 0,
@@ -83,9 +83,14 @@
           "score": 100.0,
           "reason": null
         },
-        "knee_tracking": {
-          "measurement": -0.10616854996801743,
-          "score": 100.0,
+        "knee_vs_foot": {
+          "measurement": null,
+          "score": null,
+          "reason": "knee direction unclear"
+        },
+        "knee_bow": {
+          "measurement": 0.04163422657645772,
+          "score": 49.58365773423542,
           "reason": null
         },
         "level_columns": {
@@ -93,7 +98,7 @@
           "score": 100.0,
           "reason": null
         },
-        "tail_back": {
+        "back_chain": {
           "measurement": null,
           "score": null,
           "reason": "no side/diagonal view"
@@ -113,13 +118,13 @@
           "score": 100.0,
           "reason": null
         },
-        "iabh": {
-          "measurement": 0.0035970057352181384,
-          "score": 97.60199617652123,
+        "ankle_collapse": {
+          "measurement": -0.008225036932403935,
+          "score": 100.0,
           "reason": null
         }
       },
-      "overall": 100.0
+      "overall": 91.59727628903924
     }
   ]
 }

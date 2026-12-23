@@ -1,5 +1,5 @@
 {
-  "rules_version": "2",
+  "rules_version": "3",
   "pieces": [
     {
       "start": 73,
@@ -59,7 +59,12 @@
           "score": null,
           "reason": "no front/back view"
         },
-        "knee_tracking": {
+        "knee_vs_foot": {
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
+        },
+        "knee_bow": {
           "measurement": null,
           "score": null,
           "reason": "no front/back view"
@@ -69,9 +74,9 @@
           "score": null,
           "reason": "no front/back view"
         },
-        "tail_back": {
-          "measurement": 4.999999985476688,
-          "score": 99.99999981845859,
+        "back_chain": {
+          "measurement": -0.04479010649494386,
+          "score": 99.10419787010113,
           "reason": null
         },
         "heel_away": {
@@ -89,13 +94,13 @@
           "score": 100.0,
           "reason": null
         },
-        "iabh": {
+        "ankle_collapse": {
           "measurement": null,
           "score": null,
           "reason": "no front/back view"
         }
       },
-      "overall": 99.99999995461465
+      "overall": 99.60186572004494
     },
     {
       "start": 158,
@@ -163,7 +168,12 @@
           "score": null,
           "reason": "no front/back view"
         },
-        "knee_tracking": {
+        "knee_vs_foot": {
+          "measurement": null,
+          "score": null,
+          "reason": "no front/back view"
+        },
+        "knee_bow": {
           "measurement": null,
           "score": null,
           "reason": "no front/back view"
@@ -173,9 +183,9 @@
           "score": null,
           "reason": "no front/back view"
         },
-        "tail_back": {
-          "measurement": 4.9999999854766894,
-          "score": 99.99999981845862,
+        "back_chain": {
+          "measurement": -0.037325088745786696,
+          "score": 99.25349822508427,
           "reason": null
         },
         "heel_away": {
@@ -193,13 +203,13 @@
           "score": 100.0,
           "reason": null
         },
-        "iabh": {
+        "ankle_collapse": {
           "measurement": null,
           "score": null,
           "reason": "no front/back view"
         }
       },
-      "overall": 99.99999995461465
+      "overall": 99.66822143337079
     }
   ]
 }

@@ -13,7 +13,7 @@ from goata.pose import read_frames
 
 _WINDOW = "GOATA gait preview"
 _PANEL_WIDTH = 320
-_PANEL_HEIGHT = 490
+_PANEL_HEIGHT = 523
 _BACKGROUND = (24, 20, 17)
 _TEXT = (241, 237, 231)
 _MUTED = (172, 160, 148)

@@ -88,6 +88,9 @@ def synth_walk(
     head_bob=0.0,
     ankle_drop=0.0,
     turn_to_yaw=None,
+    knee_forward=0.0,
+    knee_out_deg=0.0,
+    ankle_collapse=0.0,
 ) -> Track:
     """Alternate contacts at two steps per second, with half-second rests."""
     walk_time = n_steps * 0.5
@@ -141,12 +144,18 @@ def synth_walk(
         stance = walking & (cycle < 0.5)
         body[:, knee] = body[:, hip] + (0.45 / 0.85) * (body[:, ankle] - body[:, hip])
         body[stance, knee, 1] -= side * 0.45 * np.tan(np.radians(valgus_deg))
+        body[:, knee, 0] += knee_forward
+        body[:, knee, 1] += side * knee_forward * np.tan(np.radians(knee_out_deg))
+
+        # Collapse ramps in under load; the knee doesn't follow it.
+        last_contact = np.maximum.accumulate(np.where(cycle == 0.0, t, -np.inf))
+        loaded = np.where(np.isfinite(last_contact), np.clip((t - last_contact - 0.05) / 0.10, 0, 1), 0)
+        body[:, ankle, 1] -= side * ankle_collapse * 0.20 * loaded
 
         # Ankle drop is relative to the fixed heel-to-toe line.
         heel_forward = 0.30 * stride - 0.05
         place(heel, heel_forward, foot_left, -0.90)
         # Pitch decay follows elapsed seconds even when a step was rounded.
-        last_contact = np.maximum.accumulate(np.where(cycle == 0.0, t, -np.inf))
         pitch = np.radians(contact_pitch_deg) * np.maximum(0.0, 1.0 - (t - last_contact) / 0.1)
         reach = 0.20 * np.cos(pitch)
         place(

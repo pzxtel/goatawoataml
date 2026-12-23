@@ -1,8 +1,10 @@
 import numpy as np
 
+from goata.gait import body_frame, detect_events
+
 from goata.track import (
     LEFT_ANKLE, LEFT_FOOT_INDEX, LEFT_HEEL, LEFT_HIP,
-    RIGHT_ANKLE, RIGHT_FOOT_INDEX, RIGHT_HIP,
+    LEFT_KNEE, RIGHT_ANKLE, RIGHT_FOOT_INDEX, RIGHT_HEEL, RIGHT_HIP, RIGHT_KNEE,
 )
 from tests.synth import synth_walk
 
@@ -35,3 +37,21 @@ def test_toe_out_geometry_at_yaw_0():
     # Forward = -z, the walker's left = +x. Left foot toes out toward +x.
     ang = np.degrees(np.arctan2(foot[:, 0], -foot[:, 2]))
     assert np.allclose(np.median(ang), 20, atol=1)
+
+
+def test_knee_and_ankle_shapes_leave_hips_feet_and_contacts_alone():
+    plain = synth_walk()
+    shaped = synth_walk(knee_forward=0.06, knee_out_deg=10, ankle_collapse=0.1)
+    fixed = [LEFT_HIP, RIGHT_HIP, LEFT_HEEL, RIGHT_HEEL, LEFT_FOOT_INDEX, RIGHT_FOOT_INDEX]
+    assert np.array_equal(shaped.world[:, fixed], plain.world[:, fixed])
+    contacts = [detect_events(tr, body_frame(tr)).contacts for tr in (plain, shaped)]
+    assert contacts[0] == contacts[1]
+
+    # Facing the camera: forward is -z and the walker's left is +x.
+    knees = shaped.world[:, [LEFT_KNEE, RIGHT_KNEE]] - plain.world[:, [LEFT_KNEE, RIGHT_KNEE]]
+    assert np.allclose(knees[..., 2], -0.06)
+    assert np.allclose(knees[..., 0], 0.06 * np.tan(np.radians(10)) * np.array([1, -1]))
+    ankles = shaped.world[:, [LEFT_ANKLE, RIGHT_ANKLE]] - plain.world[:, [LEFT_ANKLE, RIGHT_ANKLE]]
+    assert np.allclose(ankles[0], 0)  # No contact yet.
+    assert np.isclose(ankles[..., 0].min(), -0.02) and np.isclose(ankles[..., 0].max(), 0.02)
+    assert np.allclose(ankles[..., 1:], 0)

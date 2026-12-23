@@ -27,8 +27,9 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
     /// Called for every analysed frame, in time order, on one background queue. A frame MediaPipe
     /// skipped because it was busy is not reported. Set it before `start()`.
     var onResult: (@Sendable (PoseResult) -> Void)?
-    /// Called on the same queue when the camera stops, the image turns or results stop for a while. No
-    /// frame from before the call is reported after it. Set it before `start()`.
+    /// Called on the same queue when the camera stops, the image turns or results stop for a while.
+    /// No frame from before the call is reported after it, except when results come back after a gap:
+    /// frames MediaPipe already had then belong to the next walk. Set it before `start()`.
     var onStop: (@Sendable () -> Void)?
 
     let session = AVCaptureSession()

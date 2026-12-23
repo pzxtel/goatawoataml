@@ -58,7 +58,7 @@ def synth_raw(case: str) -> Track:
         lose_hips(np.r_[58:73, 150:158])
     elif case == "dup_vfr":
         add_noise()
-        # Drop 3 frames in 8: the median rate (20) is then far from either mean.
+        # Drop 3 frames in 8: the median rate (22.09) is then far from either mean.
         kept = np.flatnonzero(np.isin(np.arange(len(t)) % 8, (0, 2, 4, 6, 7)))
         t, world, image, visibility = (a[kept] for a in (t, world, image, visibility))
         t = np.sort(t + rng.uniform(-0.2, 0.2, len(t)) / 40)

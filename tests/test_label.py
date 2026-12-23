@@ -5,12 +5,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.backend_bases import KeyEvent, TimerBase
+from matplotlib.patches import FancyArrowPatch
 
 from goata.cli import main
-from goata.label import LabelSession, _Playback, _skeleton, _video_frames, label_queue, project
+from goata.label import LabelSession, _Playback, _review, _skeleton, _video_frames, label_queue, project
 from goata.laws import score_walk
 from goata.record import link_video, load_record, new_record, save_record
-from goata.track import LEFT_WRIST
+from goata.track import LEFT_KNEE, LEFT_WRIST
 from tests.synth import synth_walk
 from tests.test_rescore import make_old, save_walk
 
@@ -89,7 +90,7 @@ def test_front_display_matches_camera_and_side_and_top_face_right():
     track.world[0, LEFT_WRIST] = [.42, -.3, .25]
     fig = plt.figure()
     try:
-        draw, (pose, _) = _skeleton(fig, track, .02, .4)
+        draw, (pose, _) = _skeleton(fig, track, .02, .4, arrows=True)
         for view, right in (("front", True), ("side", False), ("top", False), ("front", True)):
             draw(0, view)
             fig.canvas.draw()
@@ -270,3 +271,55 @@ def test_label_cli_stops_on_outdated_walks_before_opening(tmp_path, monkeypatch,
     assert error in capsys.readouterr().err
     assert next(dataset.glob("*.json")).read_bytes() == saved
     assert not private.exists()
+
+
+def _arrows(fig):
+    return {a.get_gid(): a for a in fig.findobj(FancyArrowPatch)}
+
+
+def _knee_walk(trust):
+    track = synth_walk(knee_forward=0.06)
+    return new_record(track, score_walk(track), "recorded", trust, "p01" if trust == "trusted" else "")
+
+
+@pytest.mark.parametrize("blind", [True, False])
+def test_blind_review_has_no_arrows(monkeypatch, blind):
+    plt.switch_backend("Agg")
+    rec = _knee_walk("trusted" if blind else "auto")
+    timers = []
+    monkeypatch.setattr(TimerBase, "start", lambda timer: timers.append(timer))
+    now = 0.
+    monkeypatch.setattr("goata.label.monotonic", lambda: now)
+    seen = set()
+
+    def review(**kwargs):
+        nonlocal now
+        fig = plt.gcf()
+        tick, _, _ = timers[-1].callbacks[0]
+        for _ in range(3):  # front, side, top
+            for _ in range(len(rec.track) + 1):
+                tick()
+                seen.update(name for name, a in _arrows(fig).items() if a.get_visible())
+                now += 1 / rec.track.fps
+            _press(fig, "v")
+        _press(fig, "q")
+
+    monkeypatch.setattr(plt, "show", review)
+    assert _review(LabelSession(rec, blind=blind), None) == "quit"
+    assert seen == (set() if blind else {"left knee", "left foot", "right knee", "right foot"})
+
+
+def test_unreadable_knee_hides_the_previous_arrow():
+    plt.switch_backend("Agg")
+    track = synth_walk(knee_forward=0.06)
+    fig = plt.figure()
+    try:
+        draw, _ = _skeleton(fig, track, .02, .4, arrows=True)
+        draw(30, "front")
+        assert _arrows(fig)["left knee"].get_visible()
+        track.world[31, LEFT_KNEE] = np.nan
+        draw(31, "front")
+        assert not _arrows(fig)["left knee"].get_visible()
+        assert _arrows(fig)["left foot"].get_visible()
+    finally:
+        plt.close(fig)

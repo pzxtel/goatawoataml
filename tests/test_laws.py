@@ -7,7 +7,7 @@ from goata import track as lm
 from goata.flat import step_events
 from goata.laws import LAWS, law_label, law_score, overall_label, rule_labels, score_walk
 from goata.measures import contact_pitch_deg
-from tests.synth import ctx_for, hide, project, synth_walk
+from tests.synth import ctx_for, hide, synth_walk
 
 HEELS_AND_TOES = [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]
 
@@ -91,23 +91,23 @@ def test_experimental_labels():
 
 def test_turn_scores_front_and_side_using_only_allowed_samples():
     track = synth_walk(n_steps=16, yaw_deg=0, turn_to_yaw=90, step_width=0.08, knee_forward=0.06)
-    # Lean forward in the pure front segment only. Back chain should still
-    # see the stacked trunk through the side segment.
-    track.world[track.t < 3, lm.LEFT_SHOULDER, 2] -= 0.1
-    track.world[track.t < 3, lm.RIGHT_SHOULDER, 2] -= 0.1
-    track.image = project(track.world)
     baseline = score_walk(track)
-    # Widen the stance late in the pure side segment. The front-only
-    # narrow-base measurement should still see the original 0.08 m.
-    side = track.t >= 6
-    track.world[side, lm.LEFT_ANKLE, 2] += 0.3
-    track.world[side, lm.RIGHT_ANKLE, 2] -= 0.3
-    track.image = project(track.world)
+    front, side = track.t < 3, track.t >= 6
+    # Turn the toes out and tilt the shoulders in the pure side segment only.
+    # Straight feet and Level columns are front laws and must not see it.
+    track.world[side, lm.LEFT_FOOT_INDEX, 2] += 0.1
+    track.world[side, lm.RIGHT_FOOT_INDEX, 2] -= 0.1
+    track.world[side, lm.LEFT_SHOULDER, 1] -= 0.1
+    # Lift the toes in the picture in the pure front segment only. Heel away is a side law.
+    track.image[np.ix_(front, [lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX], [1])] -= 0.05
+    # Part the hips in the side picture: Narrow base divides by their distance apart.
+    track.image[side, lm.LEFT_HIP, 1] += 0.02
+    track.image[side, lm.RIGHT_HIP, 1] -= 0.02
     scores = score_walk(track)
     assert scores.views_seen == ["front", "side", "diagonal"]
-    assert scores.laws["straight_feet"].score is not None
+    for name in ("straight_feet", "level_columns", "heel_away", "narrow_base"):
+        assert scores.laws[name].measurement == baseline.laws[name].measurement, name
     assert scores.laws["back_chain"].measurement == pytest.approx(0, abs=0.001)
-    assert scores.laws["narrow_base"].measurement == baseline.laws["narrow_base"].measurement
     assert scores.laws["narrow_base"].score == 100
 
 

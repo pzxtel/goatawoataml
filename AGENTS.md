@@ -4,7 +4,7 @@ Open-source gait analyzer: scores how GOATA or WOATA a walk is, law by law, from
 
 ## Before any work
 
-- Read the design for the part you touch: [Stage 1](docs/superpowers/specs/2026-12-09-gait-analyzer-design.md) (PC) or [Stage 2](docs/superpowers/specs/2026-12-18-gait-analyzer-stage2-design.md) (iPhone). The measurements also follow the [flat-picture design](docs/superpowers/specs/2026-12-23-flat-picture-design.md). Their plans, [Stage 1](docs/superpowers/plans/2026-12-09-gait-analyzer-stage1.md) and [Stage 2](docs/superpowers/plans/2026-12-18-gait-analyzer-stage2.md), are history.
+- Read the design for the part you touch: [Stage 1](docs/superpowers/specs/2026-12-09-gait-analyzer-design.md) (PC) or [Stage 2](docs/superpowers/specs/2026-12-18-gait-analyzer-stage2-design.md) (iPhone). Their plans, [Stage 1](docs/superpowers/plans/2026-12-09-gait-analyzer-stage1.md) and [Stage 2](docs/superpowers/plans/2026-12-18-gait-analyzer-stage2.md), are history. The measurements also follow the [flat-picture design](docs/superpowers/specs/2026-12-23-flat-picture-design.md).
 - Execute a new plan with **superpowers:subagent-driven-development**, one task at a time, in order. A task is done when its listed tests pass and it is committed.
 
 ## Layout

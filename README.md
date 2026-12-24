@@ -162,10 +162,17 @@ you can add them again with `label`. If any walk was scored by a newer version o
 the tool, `rescore` changes nothing: update the tool.
 
 Walks saved before rules version 4 don't hold the picture's shape, so after `rescore`
-every law says "can't tell" (`picture shape not saved`) and there is no overall. Run
-`analyze` on PC clips again, and record iPhone walks again. A new analysis is a new
-walk without the old labels: label it, then delete the old walk's `.npz` and `.json`
-so the walk isn't counted twice.
+every law says "can't tell" (`picture shape not saved`) and there is no overall. To
+replace them:
+
+- Run `analyze` on a PC clip again, with the same `--trusted` and `--group` as before,
+  or record the walk again on the iPhone.
+- The new walk has no hand labels. Add them with `label`.
+- Delete the `.npz` and `.json` of every old walk you replaced or labelled, even one
+  you can't replace. Otherwise `train` still uses a labelled one, with no measurements.
+- Delete an old iPhone walk from the phone's `dataset` folder in Files too. If you
+  don't, the next [copy](#copy-walks-to-the-pc) brings it back, and `label` and `train`
+  refuse to run until you `rescore` again.
 
 ## Walk records and privacy
 
@@ -351,7 +358,7 @@ is untested here.
 Scores appear during the walk. A law that says **can't tell** gives a reason:
 `no … view` (walk in one of the named directions), `not enough steps`, `feet not
 visible`, `body not visible`, `knee direction unclear` or `frame rate too low`. The
-overall needs three scored laws.
+overall needs three counted laws.
 
 Leaving the picture ends the walk. So does losing sight of the hips for more than a
 quarter of a second, which splits one walk into two. Each part is saved only if it

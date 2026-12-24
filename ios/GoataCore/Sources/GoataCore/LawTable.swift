@@ -6,6 +6,7 @@ public struct LawSpec: Decodable, Sendable {
     public let views: [String]
     public let stepBased, experimental: Bool
     public let twoSided: Bool  // score the measurement's size, whichever its sign
+    public let flat: Bool  // measured from the flat picture, not the 3D points
 }
 
 /// The thresholds and constants exported from goata/laws.py.

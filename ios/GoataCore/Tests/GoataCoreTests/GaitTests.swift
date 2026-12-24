@@ -15,7 +15,16 @@ final class GaitTests: XCTestCase {
         return track
     }
 
-    private func events(_ track: Track) -> GaitEvents { detectEvents(track, bodyFrame(track)) }
+    /// The events of a still, flat walker seen side-on, for hand-made ankle peaks.
+    private func events(_ track: Track) -> GaitEvents {
+        let forward = Array(repeating: SIMD3<Double>(1, 0, 0), count: track.count)
+        let left = Array(repeating: SIMD3<Double>.zero, count: track.count)
+        return detectEvents(track, BodyFrame(forward: forward, left: left))
+    }
+
+    private func sideOn(_ frames: Int, fps: Double) -> Track {
+        still((0..<frames).map { Double($0) / fps })
+    }
 
     private func assertClose(
         _ a: SIMD3<Double>, _ b: SIMD3<Double>, line: UInt = #line
@@ -53,13 +62,13 @@ final class GaitTests: XCTestCase {
         struct Expected: Decodable { let contacts: [Event], toe_offs: [Event] }
         struct RawExpected: Decodable { let pieces: [Expected] }
         func check(_ track: Track, _ expected: Expected, _ name: String) {
-            let found = events(track)
+            let found = stepEvents(track)
             XCTAssertFalse(expected.contacts.isEmpty, name)
             XCTAssertEqual(found.contacts.map(Event.init), expected.contacts, name)
             XCTAssertEqual(found.toeOffs.map(Event.init), expected.toe_offs, name)
             for c in found.contacts + found.toeOffs { XCTAssertEqual(c.t, track.t[c.frame], name) }
         }
-        for name in ["goata_front", "woata_front", "goata_side", "turning"] {
+        for name in ["goata_front", "woata_front", "goata_side", "turning", "rolled_back"] {
             let npz = Fixtures.golden.appendingPathComponent(name + ".npz")
             check(try Track(npz: NPZ.read(npz)), try Fixtures.json(name), name)
         }
@@ -101,30 +110,30 @@ final class GaitTests: XCTestCase {
     }
 
     func testSmallAndTooClosePeaksAreIgnored() {
-        var track = standing(10, fps: 10)
-        for (f, z) in [(1, -0.2), (3, -0.1), (8, -0.04)] { track.world[f][Landmark.leftAnkle].z = z }
+        var track = sideOn(16, fps: 10)
+        for (f, x) in [(1, 0.6), (6, 0.3), (13, 0.12)] { track.world[f][Landmark.leftAnkle].x = x }
         XCTAssertEqual(events(track).contacts, [Contact(frame: 1, foot: .left, t: 0.1)])
     }
 
     func testAnkleGapsAddNoEventsAtTheirEdgesAndDoNotResetSpacing() {
-        var track = standing(30, fps: 30)
-        track.world[10][Landmark.leftAnkle].z = -0.1
-        track.world[16][Landmark.leftAnkle].z = -0.2
-        track.world[10][Landmark.rightAnkle].z = 0.2
-        track.world[16][Landmark.rightAnkle].z = 0.1
+        var track = sideOn(40, fps: 30)
+        track.world[10][Landmark.leftAnkle].x = 0.3
+        track.world[25][Landmark.leftAnkle].x = 0.6
+        track.world[10][Landmark.rightAnkle].x = -0.6
+        track.world[25][Landmark.rightAnkle].x = -0.3
         for foot in [Landmark.leftAnkle, Landmark.rightAnkle] {
-            track.world[13][foot] = SIMD3(repeating: .nan)
+            track.world[17][foot] = SIMD3(repeating: .nan)
         }
         let found = events(track)
-        XCTAssertEqual(found.contacts, [Contact(frame: 16, foot: .left, t: track.t[16])])
+        XCTAssertEqual(found.contacts, [Contact(frame: 25, foot: .left, t: track.t[25])])
         XCTAssertEqual(found.toeOffs, [Contact(frame: 10, foot: .right, t: track.t[10])])
     }
 
-    func testPeaksExactlyFourTenthsApartSurviveTimestampRoundoff() {
-        var track = standing(540, fps: 30)
-        for f in [10, 22] { track.world[f][Landmark.leftAnkle].z = -0.2 }
-        XCTAssertGreaterThan(0.4 * track.fps, 12)  // roundoff that would need 13 frames
-        XCTAssertEqual(events(track).contacts.map(\.frame), [10, 22])
+    func testPeaksExactlySixTenthsApartSurviveTimestampRoundoff() {
+        var track = sideOn(540, fps: 30)
+        for f in [10, 28] { track.world[f][Landmark.leftAnkle].x = 0.6 }
+        XCTAssertGreaterThan(0.6 * track.fps, 18)  // roundoff that would need 19 frames
+        XCTAssertEqual(events(track).contacts.map(\.frame), [10, 28])
     }
 
     func testStanceStopsAtSameFootToeOffTimeLimitOrTrackEnd() {
@@ -158,7 +167,7 @@ final class GaitTests: XCTestCase {
         assertClose(bodyFrame(standing(1, fps: 30)).forward[0], [0, 0, -1])
         let open = GaitEvents(contacts: [Contact(frame: 0, foot: .left, t: 0)], toeOffs: [])
         for times in [[0, 0, 0, 0], [0, 1e-300, 2e-300, 3e-300], [3, 2, 1, 0], [0, .nan, 1, 2]] {
-            var track = standing(4, fps: 30)
+            var track = sideOn(4, fps: 30)
             track.t = times
             XCTAssertTrue(events(track).contacts.isEmpty, "\(times)")
             for s in stanceSlices(open, foot: .left, nFrames: 4, fps: track.fps) {

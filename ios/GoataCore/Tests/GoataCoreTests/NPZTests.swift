@@ -33,7 +33,7 @@ final class NPZTests: XCTestCase {
 
     func testReadsGoldenNpz() throws {
         let npz = try NPZ.read(Fixtures.golden.appendingPathComponent("goata_front.npz"))
-        XCTAssertEqual(Set(npz.keys), ["t", "world", "image", "visibility"])
+        XCTAssertEqual(Set(npz.keys), ["t", "world", "image", "visibility", "aspect", "roll"])
         let frames = npz["t"]!.shape[0]
         XCTAssertEqual(npz["world"]!.shape, [frames, 33, 3])
         XCTAssertEqual(npz["t"]!.dtype, .f8)
@@ -74,8 +74,8 @@ final class NPZTests: XCTestCase {
     }
 
     func testRecordWithoutAPictureShapeHasNoneAndLevelCamera() throws {
-        let npz = try NPZ.read(Fixtures.golden.appendingPathComponent("goata_front.npz"))
-        XCTAssertNil(npz["aspect"])
+        var npz = try NPZ.read(Fixtures.golden.appendingPathComponent("goata_front.npz"))
+        (npz["aspect"], npz["roll"]) = (nil, nil)  // as older records are
         let track = try Track(npz: npz)
         XCTAssertTrue(track.aspect.isNaN)
         XCTAssertEqual(track.roll, Array(repeating: 0, count: track.count))

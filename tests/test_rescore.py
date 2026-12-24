@@ -74,13 +74,14 @@ def test_phone_walk_is_rescored(tmp_path):
     dataset = tmp_path / "phone"
     copytree(Path(__file__).parent / "fixtures" / "swift", dataset)
     [path] = dataset.glob("*.json")
+    original = load_record(dataset, path.stem).meta
     make_old(dataset, path.stem)
 
     assert rescore(dataset) == Rescored(updated=1, current=0, relabel=0, failures=[])
 
     meta = load_record(dataset, path.stem).meta
-    track = load_record(dataset, path.stem).track
-    assert meta == {**new_record(track, score_walk(track), "live", "auto").meta, "id": path.stem}
+    assert meta["labels"] == original["labels"]
+    assert meta["overall"] == pytest.approx(original["overall"], abs=1e-6)
     assert (meta["id"], meta["source"], meta["rules_version"]) == (path.stem, "live", "4")
 
 

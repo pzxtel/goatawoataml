@@ -44,8 +44,10 @@ public func isTooSlow(fps: Double, table: LawTable) -> Bool {
 
 public func scoreWalk(_ track: Track, table: LawTable) -> WalkScores {
     let body = bodyFrame(track)
-    let events = detectEvents(track, body)
     let views = classifyViews(body)
+    let (flatTrack, flatBody) = flatten(track, body, views)
+    let events = detectEvents(flatTrack, flatBody)
+    let shaped = 0 < track.aspect && track.aspect < .infinity
     // A NaN time leaves no frame rate at all; Python raises there, the phone can't tell.
     let tooSlow = isTooSlow(fps: track.fps, table: table) || (track.count > 1 && track.fps.isNaN)
 
@@ -64,6 +66,7 @@ public func scoreWalk(_ track: Track, table: LawTable) -> WalkScores {
         func cantTell(_ reason: String) -> LawResult {
             LawResult(name: law.name, measurement: nil, score: nil, reason: reason)
         }
+        guard shaped else { return cantTell("picture shape not saved") }
         let frames = views.map(law.views.contains)
         guard frames.contains(true) else {
             return cantTell("no " + law.views.joined(separator: "/") + " view")
@@ -79,7 +82,8 @@ public func scoreWalk(_ track: Track, table: LawTable) -> WalkScores {
             return cantTell("not enough steps")
         }
         let context = MeasureContext(
-            track: track, body: body, events: events, frames: frames, contacts: contacts)
+            track: law.flat ? flatTrack : track, body: law.flat ? flatBody : body,
+            events: events, frames: frames, contacts: contacts)
         guard let measurement = measureByLaw[law.name]?(context) else {
             return cantTell(law.missingReason)
         }

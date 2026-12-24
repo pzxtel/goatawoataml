@@ -7,7 +7,7 @@
     "laws" : {
       "ankle_collapse" : "goata",
       "back_chain" : "cant_tell",
-      "head_control" : "goata",
+      "head_control" : "cant_tell",
       "heel_away" : "cant_tell",
       "knee_bow" : "goata",
       "knee_vs_foot" : "goata",
@@ -20,34 +20,34 @@
   },
   "laws" : {
     "ankle_collapse" : {
-      "measurement" : 0.009688951752586439,
+      "measurement" : 0.008024014836460603,
       "reason" : null,
-      "score" : 90.31104824741357
+      "score" : 91.97598516353939
     },
     "back_chain" : {
       "measurement" : null,
-      "reason" : "no side/diagonal view",
+      "reason" : "no side view",
       "score" : null
     },
     "head_control" : {
-      "measurement" : 0.001980257948129959,
-      "reason" : null,
-      "score" : 100
+      "measurement" : null,
+      "reason" : "no side view",
+      "score" : null
     },
     "heel_away" : {
       "measurement" : null,
-      "reason" : "no side/diagonal view",
+      "reason" : "no side view",
       "score" : null
     },
     "knee_bow" : {
-      "measurement" : -0.5806858788513701,
+      "measurement" : -1.2663584139542583,
       "reason" : null,
-      "score" : 55.8068587885137
+      "score" : 62.663584139542586
     },
     "knee_vs_foot" : {
-      "measurement" : 4.21679742751278,
+      "measurement" : 4.367547857709565,
       "reason" : null,
-      "score" : 71.0839871375639
+      "score" : 71.83773928854782
     },
     "level_columns" : {
       "measurement" : 0.983842170115884,
@@ -60,27 +60,25 @@
       "score" : null
     },
     "narrow_base" : {
-      "measurement" : 0.5097354288035314,
+      "measurement" : 0.5034482958600611,
       "reason" : null,
-      "score" : 98.60922445663837
+      "score" : 99.50738630570555
     },
     "straight_feet" : {
-      "measurement" : -0.394329562514971,
+      "measurement" : -0.40296828983795074,
       "reason" : null,
       "score" : 100
     }
   },
   "n_contacts" : 8,
-  "overall" : 90.76278104829754,
+  "overall" : 92.43419408904963,
   "overall_laws" : [
     "straight_feet",
     "narrow_base",
-    "knee_vs_foot",
     "knee_bow",
-    "level_columns",
-    "head_control"
+    "level_columns"
   ],
-  "rules_version" : "3",
+  "rules_version" : "4",
   "source" : "live",
   "trust" : "auto",
   "views_seen" : [

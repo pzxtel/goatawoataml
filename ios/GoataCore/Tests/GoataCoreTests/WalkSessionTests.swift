@@ -24,8 +24,9 @@ final class WalkSessionTests: XCTestCase {
         frames(still(range.map { Double($0) / 30 }))
     }
 
-    private func empty(_ t: Double) -> PoseFrame {
-        PoseFrame(t: t, world: nil, image: nil, visibility: nil, gravity: down, aspect: .nan)
+    /// `aspect` is the walk's own; `still` walks have none.
+    private func empty(_ t: Double, aspect: Double = .nan) -> PoseFrame {
+        PoseFrame(t: t, world: nil, image: nil, visibility: nil, gravity: down, aspect: aspect)
     }
 
     /// The walks of each `.finished` event.
@@ -53,10 +54,15 @@ final class WalkSessionTests: XCTestCase {
             // 0.3 s from the first empty frame, so that slow fixtures pass the gap limit too.
             let last = c.raw.t[c.raw.count - 1]
             for k in 1...(1 + Int((0.3 * c.raw.fps).rounded(.up))) {
-                events += session.add(empty(last + Double(k) / c.raw.fps))
+                events += session.add(empty(last + Double(k) / c.raw.fps, aspect: c.raw.aspect))
             }
             let walks = finished(events).flatMap { $0 }
-            XCTAssertNil(Fixtures.firstDifference(walks.map(\.track), c.pieces), c.name)
+            let level = c.pieces.map { piece in  // the frames' gravity says the camera was level
+                var piece = piece
+                piece.roll = piece.roll.map { _ in 0 }
+                return piece
+            }
+            XCTAssertNil(Fixtures.firstDifference(walks.map(\.track), level), c.name)
             for walk in walks {
                 assertSame(walk.scores, scoreWalk(walk.track, table: table), c.name)
             }
@@ -77,11 +83,11 @@ final class WalkSessionTests: XCTestCase {
     func testMissingGravityMeansMissingFrame() throws {
         let table = try table()
         for blank in [
-            { (f: PoseFrame) in self.empty(f.t) },
+            { (f: PoseFrame) in self.empty(f.t, aspect: f.aspect) },
             {
                 PoseFrame(
                     t: $0.t, world: $0.world, image: $0.image, visibility: $0.visibility,
-                    gravity: nil, aspect: .nan)
+                    gravity: nil, aspect: $0.aspect)
             },
         ] {
             let session = WalkSession(table: table)
@@ -110,7 +116,7 @@ final class WalkSessionTests: XCTestCase {
             let events = (0..<100).flatMap { f in
                 session.add(f < 70 ? still30(f..<f + 1)[0] : PoseFrame(
                     t: Double(f) / 30, world: world, image: image, visibility: visibility,
-                    gravity: gravity, aspect: .nan))
+                    gravity: gravity, aspect: good.aspect))
             }
             XCTAssertEqual(finished(events).map { $0.map(\.track.count) }, [[70]], "case \(k)")
         }

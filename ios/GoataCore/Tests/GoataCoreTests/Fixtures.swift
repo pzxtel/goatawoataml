@@ -11,7 +11,24 @@ func still(_ t: [Double], at point: SIMD3<Double> = .zero) -> Track {
         aspect: .nan, roll: t.map { _ in 0 })
 }
 
+/// The walk's steps, as scoring finds them.
+func stepEvents(_ track: Track) -> GaitEvents {
+    let body = bodyFrame(track)
+    let flat = flatten(track, body, classifyViews(body))
+    return detectEvents(flat.track, flat.body)
+}
+
 extension Track {
+    /// Lose joints from the 3D and the picture points together, as clean does.
+    mutating func hide(_ frames: some Sequence<Int>, _ joints: [Int]) {
+        for f in frames {
+            for i in joints {
+                world[f][i] = SIMD3(repeating: .nan)
+                image[f][i] = SIMD2(repeating: .nan)
+            }
+        }
+    }
+
     /// Frames in `r`, clipped to the track, retaining original timestamps.
     func slice(_ r: Range<Int>) -> Track {
         let frames = r.clamped(to: 0..<count)

@@ -9,6 +9,9 @@ final class LawTableTests: XCTestCase {
         XCTAssertEqual(table.laws[0].goataAt, 7)
         XCTAssertEqual(table.laws[0].weight, 2)
         XCTAssertEqual(table.laws.filter(\.twoSided).map(\.name), ["back_chain"])
+        XCTAssertEqual(
+            table.laws.filter(\.flat).map(\.name),
+            ["narrow_base", "knee_bow", "back_chain", "heel_away"])
         XCTAssertEqual(table.minFps, 15)
     }
 

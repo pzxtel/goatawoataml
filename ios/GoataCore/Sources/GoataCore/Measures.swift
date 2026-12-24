@@ -171,7 +171,7 @@ private func midstanceMean(
     let means = [Foot.left, .right].compactMap { foot in
         let stances = stanceSlices(
             events, foot: foot, nFrames: ctx.track.count, fps: ctx.track.fps)
-        // Middle thirds end within 0.4 s, the least time between same-foot contacts, so none overlap.
+        // Middle thirds end within 0.4 s and a view's same-foot contacts are 0.6 s apart, so none overlap.
         let frames = stances.flatMap { stance in
             // Trim equal whole thirds, keeping any remainder in the centre. A turn can
             // take the middle out of view even when the contact itself was in view.

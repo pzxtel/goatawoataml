@@ -1,8 +1,8 @@
 import Foundation
 
 public struct BodyFrame {
-    public var forward: [SIMD3<Double>]  // F horizontal unit vectors
-    public var left: [SIMD3<Double>]  // F horizontal unit vectors
+    public var forward: [SIMD3<Double>]  // F horizontal unit vectors, or zero in flatten's
+    public var left: [SIMD3<Double>]  // F horizontal unit vectors, or zero in flatten's
 }
 
 public enum Foot: String, Sendable { case left, right }
@@ -63,14 +63,14 @@ public func bodyFrame(_ track: Track) -> BodyFrame {
 }
 
 /// Measure prominence within each visible stretch, spacing across the track.
-private func eventFrames(_ signal: [Double], distance: Double) -> [Int] {
+private func eventFrames(_ signal: [Double], distance: Double, prominence: Double) -> [Int] {
     // Only genuine local peaks compete for spacing. Filling gaps in the
     // original signal would create artificial peaks at dropout boundaries.
     var candidates = [Double](repeating: -.infinity, count: signal.count)
     var from = 0
     while let start = signal[from...].firstIndex(where: \.isFinite) {
         let stop = signal[start...].firstIndex { !$0.isFinite } ?? signal.count
-        for peak in findPeaks(Array(signal[start..<stop]), prominence: 0.05) {
+        for peak in findPeaks(Array(signal[start..<stop]), prominence: prominence) {
             candidates[start + peak] = signal[start + peak]
         }
         from = stop
@@ -78,24 +78,34 @@ private func eventFrames(_ signal: [Double], distance: Double) -> [Int] {
     return findPeaks(candidates, distance: distance)
 }
 
-/// Find Zeni peaks and troughs in each ankle's fore-aft displacement.
+/// Find contacts (peaks) and toe-offs (troughs) in the track and axes of `flatten`.
+///
+/// Side and diagonal frames read how far each ankle is ahead of mid-hip; front and back
+/// frames read how much lower in the picture it is than the other ankle.
 public func detectEvents(_ track: Track, _ body: BodyFrame) -> GaitEvents {
     var events = GaitEvents(contacts: [], toeOffs: [])
     guard track.count >= 3 else { return events }
 
-    let distance = Double.maximum(1, framesFor(seconds: 0.4, fps: track.fps))
-    for (foot, ankle) in [(Foot.left, Landmark.leftAnkle), (.right, Landmark.rightAnkle)] {
-        let signal = zip(track.world, body.forward).map { points, forward in
-            let midHip = (points[Landmark.leftHip] + points[Landmark.rightHip]) / 2
-            return ((points[ankle] - midHip) * forward).sum()
+    let distance = Double.maximum(1, framesFor(seconds: 0.6, fps: track.fps))
+    for (foot, ankle, other) in [
+        (Foot.left, Landmark.leftAnkle, Landmark.rightAnkle),
+        (.right, Landmark.rightAnkle, Landmark.leftAnkle),
+    ] {
+        let ahead = zip(track.world, body.forward).map { points, forward in
+            forward.x != 0 ? points[ankle].x * forward.x : .nan
         }
-        func found(_ values: [Double]) -> [Contact] {
-            eventFrames(values, distance: distance).map {
+        let lower = zip(track.world, body.left).map { points, left in
+            left.x != 0 ? (points[ankle].y - points[other].y) * left.x : .nan
+        }
+        func found(_ values: [Double], _ prominence: Double) -> [Contact] {
+            eventFrames(values, distance: distance, prominence: prominence).map {
                 Contact(frame: $0, foot: foot, t: track.t[$0])
             }
         }
-        events.contacts += found(signal)
-        events.toeOffs += found(signal.map { -$0 })
+        for (signal, prominence) in [(ahead, 0.15), (lower, 0.03)] {
+            events.contacts += found(signal, prominence)
+            events.toeOffs += found(signal.map { -$0 }, prominence)
+        }
     }
 
     // Swift's sort is stable: left stays before right in the same frame.

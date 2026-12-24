@@ -25,9 +25,9 @@ def hide(track: Track, frames, joints) -> None:
         points[np.ix_(rows, joints)] = np.nan
 
 
-def project(world: np.ndarray, aspect=1.0, roll=0.0) -> np.ndarray:
-    """Picture points of a camera 4 m away, rolled by `roll` radians."""
-    u = world[:, :, :2] / (4.0 + world[:, :, 2:])
+def project(world: np.ndarray, aspect=1.0, roll=0.0, size=1.0) -> np.ndarray:
+    """Picture points of a camera 4 m away, rolled by `roll` radians and enlarged by `size`."""
+    u = size * world[:, :, :2] / (4.0 + world[:, :, 2:])
     return 0.5 + np.stack((
         (u[..., 0] * np.cos(roll) + u[..., 1] * np.sin(roll)) / aspect,
         u[..., 1] * np.cos(roll) - u[..., 0] * np.sin(roll),
@@ -119,8 +119,13 @@ def synth_walk(
     ankle_collapse=0.0,
     aspect=1.0,
     roll_deg=0.0,
+    growth=0.1,
 ) -> Track:
-    """Alternate contacts at two steps per second, with half-second rests."""
+    """Alternate contacts at two steps per second, with half-second rests.
+
+    The picture of the walker grows by about `growth` a second, as when nearing the camera;
+    0 walks on the spot.
+    """
     walk_time = n_steps * 0.5
     frames = np.arange(round((walk_time + 1.0) * fps))
     t = frames / fps
@@ -206,5 +211,6 @@ def synth_walk(
     basis = np.stack((forward, left, np.broadcast_to(lm.UP, forward.shape)), axis=1)
     world = body @ basis
     r = np.radians(roll_deg)
-    image = project(world, aspect, r)
+    size = np.exp(growth * (t - t.mean()))[:, None, None]  # 1 halfway, so long walks stay in the picture
+    image = project(world, aspect, r, size)
     return Track(t, world, image, np.ones((len(t), lm.N_LANDMARKS)), aspect, np.full(len(t), r))

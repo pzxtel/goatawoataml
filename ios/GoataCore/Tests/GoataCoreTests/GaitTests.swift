@@ -23,7 +23,19 @@ final class GaitTests: XCTestCase {
     }
 
     private func sideOn(_ frames: Int, fps: Double) -> Track {
-        still((0..<frames).map { Double($0) / fps })
+        var track = still((0..<frames).map { Double($0) / fps })
+        track.aspect = 1
+        return track
+    }
+
+    func testStepsNeedAWalkerWhoTravels() throws {
+        var track = try Track(
+            npz: NPZ.read(Fixtures.golden.appendingPathComponent("on_the_spot.npz")))
+        XCTAssertEqual(stepEvents(track).contacts, [])
+        for f in track.t.indices {
+            track.image[f] = track.image[f].map { [$0.x + 0.05 * track.t[f], $0.y] }
+        }
+        XCTAssertEqual(stepEvents(track).contacts.count, 8)
     }
 
     private func assertClose(

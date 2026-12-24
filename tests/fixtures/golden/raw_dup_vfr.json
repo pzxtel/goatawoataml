@@ -6,6 +6,10 @@
       "stop": 125,
       "contacts": [
         [
+          9,
+          "right"
+        ],
+        [
           19,
           "left"
         ],
@@ -30,7 +34,7 @@
           "right"
         ],
         [
-          93,
+          94,
           "left"
         ],
         [
@@ -40,6 +44,10 @@
       ],
       "toe_offs": [
         [
+          9,
+          "left"
+        ],
+        [
           19,
           "right"
         ],
@@ -64,7 +72,7 @@
           "left"
         ],
         [
-          93,
+          94,
           "right"
         ],
         [
@@ -74,12 +82,12 @@
       ],
       "laws": {
         "straight_feet": {
-          "measurement": 0.050781530835545693,
+          "measurement": -0.1364171331313745,
           "score": 100.0,
           "reason": null
         },
         "narrow_base": {
-          "measurement": 0.4608523325385705,
+          "measurement": 0.453804431568228,
           "score": 100.0,
           "reason": null
         },
@@ -89,8 +97,8 @@
           "reason": "knee direction unclear"
         },
         "knee_bow": {
-          "measurement": -0.03338179796477727,
-          "score": 50.333817979647776,
+          "measurement": -0.12224740776474241,
+          "score": 51.222474077647426,
           "reason": null
         },
         "level_columns": {
@@ -119,12 +127,12 @@
           "reason": "no side view"
         },
         "ankle_collapse": {
-          "measurement": 0.0013610294692644898,
-          "score": 98.63897053073552,
+          "measurement": -0.00014265838901998933,
+          "score": 100.0,
           "reason": null
         }
       },
-      "overall": 90.06676359592956
+      "overall": 90.24449481552948
     }
   ]
 }

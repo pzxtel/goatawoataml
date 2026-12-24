@@ -18,7 +18,7 @@ from tests import make_golden
 from tests.synth import hide, synth_walk
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
-REQUIRED_CASES = {"goata_front", "woata_front", "goata_side", "turning", "rolled_back"}
+REQUIRED_CASES = {"goata_front", "woata_front", "goata_side", "turning", "rolled_back", "on_the_spot"}
 REQUIRED_RAW = {"raw_noisy", "raw_short_gap", "raw_long_gap", "raw_dup_vfr", "raw_low_fps", "raw_hidden_feet"}
 
 

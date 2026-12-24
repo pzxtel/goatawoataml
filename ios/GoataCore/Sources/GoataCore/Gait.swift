@@ -78,10 +78,33 @@ private func eventFrames(_ signal: [Double], distance: Double, prominence: Doubl
     return findPeaks(candidates, distance: distance)
 }
 
+/// Whether the walker nears, recedes or crosses the picture within 1 s of a step.
+private func travels(_ track: Track, _ frame: Int) -> Bool {
+    func distance(_ v: SIMD2<Double>) -> Double { (v * v).sum().squareRoot() }
+    func hipsAndTrunk(_ f: Int) -> (SIMD2<Double>, Double) {
+        let p = track.image[f]
+        let shape = SIMD2(track.aspect, 1)
+        let hips = shape * (p[Landmark.leftHip] + p[Landmark.rightHip]) / 2
+        let shoulders = shape * (p[Landmark.leftShoulder] + p[Landmark.rightShoulder]) / 2
+        return (hips, distance(shoulders - hips))
+    }
+    var least = SIMD3(repeating: Double.nan), most = least  // hips x, hips y, trunk; NaN is skipped
+    for f in track.t.indices where abs(track.t[f] - track.t[frame]) <= 1 {
+        let (hips, trunk) = hipsAndTrunk(f)
+        for (k, value) in [hips.x, hips.y, trunk].enumerated() {
+            least[k] = .minimum(least[k], value)
+            most[k] = .maximum(most[k], value)
+        }
+    }
+    let across = distance([most.x - least.x, most.y - least.y])
+    return most.z >= 1.1 * least.z || across >= 0.5 * hipsAndTrunk(frame).1
+}
+
 /// Find contacts (peaks) and toe-offs (troughs) in the track and axes of `flatten`.
 ///
 /// Side and diagonal frames read how far each ankle is ahead of mid-hip; front and back
-/// frames read how much lower in the picture it is than the other ankle.
+/// frames read how much lower in the picture it is than the other ankle. A contact counts
+/// only while the walker travels: the jitter of a person standing still looks like steps.
 public func detectEvents(_ track: Track, _ body: BodyFrame) -> GaitEvents {
     var events = GaitEvents(contacts: [], toeOffs: [])
     guard track.count >= 3 else { return events }
@@ -108,6 +131,7 @@ public func detectEvents(_ track: Track, _ body: BodyFrame) -> GaitEvents {
         }
     }
 
+    events.contacts.removeAll { !travels(track, $0.frame) }
     // Swift's sort is stable: left stays before right in the same frame.
     events.contacts.sort { $0.frame < $1.frame }
     events.toeOffs.sort { $0.frame < $1.frame }

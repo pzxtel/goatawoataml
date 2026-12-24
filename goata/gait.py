@@ -7,7 +7,9 @@ import numpy as np
 from scipy.ndimage import convolve1d
 from scipy.signal import find_peaks
 
-from goata.track import LEFT_ANKLE, LEFT_HIP, RIGHT_ANKLE, RIGHT_HIP, UP, Track
+from goata.track import (
+    LEFT_ANKLE, LEFT_HIP, LEFT_SHOULDER, RIGHT_ANKLE, RIGHT_HIP, RIGHT_SHOULDER, UP, Track,
+)
 
 
 @dataclass
@@ -71,11 +73,24 @@ def _event_frames(signal: np.ndarray, distance: float, prominence: float) -> np.
     return find_peaks(candidates, distance=distance)[0]
 
 
+def _travels(track: Track, frame: int) -> bool:
+    """Whether the walker nears, recedes or crosses the picture within 1 s of a step."""
+    near = np.abs(track.t - track.t[frame]) <= 1
+    image = track.image * [track.aspect, 1]
+    hips = (image[:, LEFT_HIP] + image[:, RIGHT_HIP]) / 2
+    trunk = np.linalg.norm((image[:, LEFT_SHOULDER] + image[:, RIGHT_SHOULDER]) / 2 - hips, axis=1)
+    across = np.linalg.norm(np.nanmax(hips[near], axis=0) - np.nanmin(hips[near], axis=0))
+    return bool(
+        np.nanmax(trunk[near]) >= 1.1 * np.nanmin(trunk[near]) or across >= 0.5 * trunk[frame]
+    )
+
+
 def detect_events(track: Track, body: BodyFrame) -> GaitEvents:
     """Find contacts (peaks) and toe-offs (troughs) in the flat track and axes of goata.flat.
 
     Side and diagonal frames read how far each ankle is ahead of mid-hip; front and back
-    frames read how much lower in the picture it is than the other ankle.
+    frames read how much lower in the picture it is than the other ankle. A contact counts
+    only while the walker travels: the jitter of a person standing still looks like steps.
     """
     events = GaitEvents([], [])
     if len(track) < 3:
@@ -93,6 +108,7 @@ def detect_events(track: Track, body: BodyFrame) -> GaitEvents:
                 for frame in _event_frames(values, distance, prominence):
                     output.append(Contact(int(frame), foot, float(track.t[frame])))
 
+    events.contacts = [c for c in events.contacts if _travels(track, c.frame)]
     events.contacts.sort(key=lambda c: c.frame)
     events.toe_offs.sort(key=lambda c: c.frame)
     return events

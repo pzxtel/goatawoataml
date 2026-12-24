@@ -92,6 +92,15 @@ def test_contacts_count_and_alternate():
     assert all(a != b for a, b in zip(feet, feet[1:]))
 
 
+@pytest.mark.parametrize("yaw", [0, 45, 90, 180])
+def test_steps_need_a_walker_who_travels(yaw):
+    walk = synth_walk(yaw_deg=yaw, growth=0)
+    assert step_events(walk).contacts == []
+    walk.image[:, :, 0] += 0.05 * walk.t[:, None]  # across the picture, about 0.8 trunk lengths in 2 s
+    assert len(step_events(walk).contacts) == 8
+    assert len(step_events(synth_walk(yaw_deg=yaw, growth=-0.1)).contacts) == 8
+
+
 def test_events_use_ankles_relative_to_hips_and_original_timestamps():
     tr = synth_walk(n_steps=2, yaw_deg=90)
     tr.t += 3.5

@@ -40,9 +40,9 @@
       "score" : null
     },
     "knee_bow" : {
-      "measurement" : -1.2663584139542583,
+      "measurement" : -1.2478434569897228,
       "reason" : null,
-      "score" : 62.663584139542586
+      "score" : 62.47843456989723
     },
     "knee_vs_foot" : {
       "measurement" : 4.367547857709565,
@@ -60,9 +60,9 @@
       "score" : null
     },
     "narrow_base" : {
-      "measurement" : 0.5034482958600611,
+      "measurement" : 0.5052867228787261,
       "reason" : null,
-      "score" : 99.50738630570555
+      "score" : 99.24475387446769
     },
     "straight_feet" : {
       "measurement" : -0.40296828983795074,
@@ -71,7 +71,7 @@
     }
   },
   "n_contacts" : 8,
-  "overall" : 92.43419408904963,
+  "overall" : 92.34463768887298,
   "overall_laws" : [
     "straight_feet",
     "narrow_base",

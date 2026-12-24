@@ -7,8 +7,8 @@
       "reason": null
     },
     "narrow_base": {
-      "measurement": 0.5028284098051535,
-      "score": 99.59594145640663,
+      "measurement": 0.5028284098051542,
+      "score": 99.59594145640655,
       "reason": null
     },
     "knee_vs_foot": {
@@ -17,8 +17,8 @@
       "reason": null
     },
     "knee_bow": {
-      "measurement": -0.8574883937441997,
-      "score": 58.574883937442,
+      "measurement": -0.8574883937442005,
+      "score": 58.57488393744201,
       "reason": null
     },
     "level_columns": {
@@ -52,7 +52,7 @@
       "reason": null
     }
   },
-  "overall": 91.63416507876973,
+  "overall": 91.63416507876971,
   "contacts": [
     [
       23,

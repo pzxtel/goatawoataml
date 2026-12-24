@@ -205,7 +205,9 @@ A law reports “can't tell” with a reason when the camera view, step count or
 landmarks can't support it, or the pose rate is under 15 frames per second. Every
 law needs at least four foot contacts in the walk. Level columns, limb cadence and
 head control also need a second of supported view. The other laws need at least two
-contacts per foot in supported views.
+contacts per foot in supported views. A contact counts only while the walker comes
+nearer, moves away or crosses the picture, so standing still, walking on the spot and
+walking on a treadmill give "not enough steps".
 
 The overall score is a weighted average of the scored laws and needs at least three.
 Experimental laws are shown but left out of it. The tracker has one ankle point and

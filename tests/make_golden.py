@@ -96,6 +96,7 @@ def main():
         "rolled_back": synth_walk(
             yaw_deg=180, knee_forward=0.06, valgus_deg=3, aspect=9 / 16, roll_deg=8,
         ),
+        "on_the_spot": synth_walk(growth=0),
     }
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
     write_json("laws", law_table())

@@ -122,6 +122,13 @@ frame order. Peaks are contacts and troughs are toe-offs, as now. Events of one 
 at least **0.6 s** apart (was 0.4 s). With the old settings, 12 of 50 side clips had an impossible step
 rate; with these, none did. The tie rule for equal peaks is unchanged.
 
+**A contact counts only while the walker travels** (owner, after the build). Within 1 s of it, the
+picture's mid-hip to mid-shoulder length must change by at least **10%**, or mid-hip must move by at
+least **half** that length. Otherwise the jitter of someone standing still in front of the camera
+passes for steps. Around every contact of the 200 real clips one of the two holds, so their scores
+don't change. Of 82 of those clips frozen in place with their own jitter, 2 to 11 still got an
+overall, down from 14 to 62. Walking on the spot or on a treadmill now says "not enough steps".
+
 The label tool's contact marks use the same steps.
 
 ### Laws

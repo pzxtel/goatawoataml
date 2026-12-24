@@ -1,0 +1,91 @@
+{
+  "rules_version": "4",
+  "laws": {
+    "straight_feet": {
+      "measurement": null,
+      "score": null,
+      "reason": "not enough steps"
+    },
+    "narrow_base": {
+      "measurement": null,
+      "score": null,
+      "reason": "not enough steps"
+    },
+    "knee_vs_foot": {
+      "measurement": null,
+      "score": null,
+      "reason": "not enough steps"
+    },
+    "knee_bow": {
+      "measurement": null,
+      "score": null,
+      "reason": "not enough steps"
+    },
+    "level_columns": {
+      "measurement": null,
+      "score": null,
+      "reason": "not enough steps"
+    },
+    "back_chain": {
+      "measurement": null,
+      "score": null,
+      "reason": "no side view"
+    },
+    "heel_away": {
+      "measurement": null,
+      "score": null,
+      "reason": "no side view"
+    },
+    "limb_cadence": {
+      "measurement": null,
+      "score": null,
+      "reason": "no side/diagonal view"
+    },
+    "head_control": {
+      "measurement": null,
+      "score": null,
+      "reason": "no side view"
+    },
+    "ankle_collapse": {
+      "measurement": null,
+      "score": null,
+      "reason": "not enough steps"
+    }
+  },
+  "overall": null,
+  "contacts": [],
+  "toe_offs": [
+    [
+      23,
+      "right"
+    ],
+    [
+      38,
+      "left"
+    ],
+    [
+      53,
+      "right"
+    ],
+    [
+      68,
+      "left"
+    ],
+    [
+      83,
+      "right"
+    ],
+    [
+      98,
+      "left"
+    ],
+    [
+      113,
+      "right"
+    ],
+    [
+      128,
+      "left"
+    ]
+  ]
+}

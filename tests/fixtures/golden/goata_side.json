@@ -32,8 +32,8 @@
       "reason": null
     },
     "heel_away": {
-      "measurement": 5.0000000000000036,
-      "score": 99.99999999999997,
+      "measurement": 5.00000000000003,
+      "score": 99.9999999999998,
       "reason": null
     },
     "limb_cadence": {
@@ -52,7 +52,7 @@
       "reason": "no front view"
     }
   },
-  "overall": 100.0,
+  "overall": 99.99999999999993,
   "contacts": [
     [
       23,

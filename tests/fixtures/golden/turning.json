@@ -7,8 +7,8 @@
       "reason": null
     },
     "narrow_base": {
-      "measurement": 0.5070836135331369,
-      "score": 98.98805520955187,
+      "measurement": 0.5070836135331384,
+      "score": 98.98805520955166,
       "reason": null
     },
     "knee_vs_foot": {
@@ -17,7 +17,7 @@
       "reason": null
     },
     "knee_bow": {
-      "measurement": -1.3107776483590017,
+      "measurement": -1.3107776483590021,
       "score": 63.107776483590015,
       "reason": null
     },
@@ -27,12 +27,12 @@
       "reason": null
     },
     "back_chain": {
-      "measurement": -2.011425877742945,
-      "score": 59.7714824451411,
+      "measurement": -2.011425877742949,
+      "score": 59.771482445141025,
       "reason": null
     },
     "heel_away": {
-      "measurement": 4.102604186434301,
+      "measurement": 4.102604186434341,
       "score": 100.0,
       "reason": null
     },
@@ -52,7 +52,7 @@
       "reason": null
     }
   },
-  "overall": 86.07515253922637,
+  "overall": 86.07515253922632,
   "contacts": [
     [
       23,

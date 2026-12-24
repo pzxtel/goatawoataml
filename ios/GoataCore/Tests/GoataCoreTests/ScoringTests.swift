@@ -51,7 +51,9 @@ final class ScoringTests: XCTestCase {
     }
 
     func testGoldenScores() throws {
-        for name in ["goata_front", "woata_front", "goata_side", "turning", "rolled_back"] {
+        for name in [
+            "goata_front", "woata_front", "goata_side", "turning", "rolled_back", "on_the_spot",
+        ] {
             try check(golden(name), Fixtures.json(name), name)
         }
     }
@@ -296,10 +298,13 @@ final class ScoringTests: XCTestCase {
         for f in frames {
             let midHip =
                 (track.world[f][Landmark.leftHip] + track.world[f][Landmark.rightHip]) / 2
+            // The walker's picture grows, so take this frame's size from a point that stays put.
+            let ankle = track.world[f][Landmark.leftAnkle]
+            let size = (track.image[f][Landmark.leftAnkle].y - 0.5) * (4 + ankle.z) / ankle.y
             for i in shoulders {
                 let p = midHip + 0.5 * (sin(radians) * forward[f] + cos(radians) * up)
                 track.world[f][i] = p
-                track.image[f][i] = 0.5 + SIMD2(p.x, p.y) / (4 + p.z)
+                track.image[f][i] = 0.5 + size * SIMD2(p.x, p.y) / (4 + p.z)
             }
         }
     }

@@ -333,7 +333,8 @@ final class ScoringTests: XCTestCase {
         let kept = Array(stride(from: 0, to: side.count, by: 2))
         let walk = Track(
             t: kept.map { side.t[$0] }, world: kept.map { side.world[$0] },
-            image: kept.map { side.image[$0] }, visibility: kept.map { side.visibility[$0] })
+            image: kept.map { side.image[$0] }, visibility: kept.map { side.visibility[$0] },
+            aspect: side.aspect, roll: kept.map { side.roll[$0] })
         let body = bodyFrame(walk)
         let events = detectEvents(walk, body)
         XCTAssertNotNil(try measure("back_chain", walk, events))

@@ -88,15 +88,39 @@ final class CleanTests: XCTestCase {
         }
     }
 
-    func testCleanRestoresTimeOrderBeforeSmoothing() {
+    func testCleanFillsTheTiltAcrossAShortGapOnlyWhereItIsMissing() {
+        var track = still((0..<150).map { Double($0) / 30 })
+        track.aspect = 16.0 / 9
+        track.roll = (0..<150).map { Double(Float(0.2 * Double($0) / 149)) }
+        var expected = track.roll
+        for f in 40..<44 {
+            track.world[f] = Array(repeating: SIMD3(repeating: .nan), count: Landmark.count)
+            track.image[f] = Array(repeating: SIMD2(repeating: .nan), count: Landmark.count)
+            track.visibility[f] = Array(repeating: .nan, count: Landmark.count)
+        }
+        for f in 40..<43 { track.roll[f] = .nan }
+        track.roll[43] = 0.5  // Known, so it stays.
+        expected[43] = 0.5
+
+        let cleaned = clean(track)
+        XCTAssertEqual(cleaned.count, 1)
+        XCTAssertEqual(cleaned[0].count, 150)
+        for (a, b) in zip(cleaned[0].roll, expected) { XCTAssertEqual(a, b, accuracy: 1e-6) }
+        XCTAssertTrue(cleaned[0].roll.allSatisfy { $0 == Double(Float($0)) })
+        XCTAssertEqual(cleaned[0].aspect, 16.0 / 9)
+    }
+
+    func testCleanKeepsTheTiltWithItsRows() {
         var track = still((0..<150).map { Double($0) / 30 })
         for f in 0..<track.count { track.world[f][Landmark.nose].x = sin(Double(f)) }
+        track.roll = (0..<track.count).map { Double(Float(0.2 * Double($0) / 149)) }
         var order = Array(0..<track.count)
         order.swapAt(20, 30)
         order.insert(0, at: 50)
         let shuffled = Track(
             t: order.map { track.t[$0] }, world: order.map { track.world[$0] },
-            image: order.map { track.image[$0] }, visibility: order.map { track.visibility[$0] })
+            image: order.map { track.image[$0] }, visibility: order.map { track.visibility[$0] },
+            aspect: track.aspect, roll: order.map { track.roll[$0] })
         XCTAssertNil(Fixtures.firstDifference(clean(shuffled), clean(track)))
         XCTAssertEqual(clean(track).map(\.t), [track.t])
     }

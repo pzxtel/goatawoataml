@@ -1,3 +1,5 @@
+import Foundation
+
 /// The device edge at the top of the image given to MediaPipe.
 public enum ImageUp: Sendable { case deviceTop, deviceBottom, deviceLeft, deviceRight }
 
@@ -14,6 +16,11 @@ public func gravityInCameraFrame(
         case .deviceRight: ([1, 0, 0], [0, -1, 0])
         }
     return [(deviceGravity * r).sum(), -(deviceGravity * u).sum(), -deviceGravity.z]
+}
+
+/// Camera roll in radians from gravity in the camera frame: atan2(g.x, g.y). 0 = level.
+public func rollAngle(_ gravity: SIMD3<Double>) -> Double {
+    atan2(gravity.x, gravity.y)
 }
 
 /// The last 2 s of gravity readings, because a frame's pose arrives after the frame.

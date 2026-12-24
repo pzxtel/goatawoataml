@@ -65,11 +65,31 @@ final class NPZTests: XCTestCase {
             t: [0, 0.5],
             world: Array(repeating: Array(repeating: [0.25, 0.5, -1], count: 33), count: 2),
             image: Array(repeating: Array(repeating: [0.25, 0.75], count: 33), count: 2),
-            visibility: Array(repeating: Array(repeating: 0.5, count: 33), count: 2))
+            visibility: Array(repeating: Array(repeating: 0.5, count: 33), count: 2),
+            aspect: 9.0 / 16, roll: [-0.25, 0.125])
         let arrays = track.npzArrays()
-        XCTAssertEqual(arrays.map(\.0), ["t", "world", "image", "visibility"])
-        XCTAssertEqual(arrays.map(\.1.dtype), [.f8, .f4, .f4, .f4])
+        XCTAssertEqual(arrays.map(\.0), ["t", "world", "image", "visibility", "aspect", "roll"])
+        XCTAssertEqual(arrays.map(\.1.dtype), [.f8, .f4, .f4, .f4, .f8, .f4])
         XCTAssertEqual(try Track(npz: read(written(arrays))), track)
+    }
+
+    func testRecordWithoutAPictureShapeHasNoneAndLevelCamera() throws {
+        let npz = try NPZ.read(Fixtures.golden.appendingPathComponent("goata_front.npz"))
+        XCTAssertNil(npz["aspect"])
+        let track = try Track(npz: npz)
+        XCTAssertTrue(track.aspect.isNaN)
+        XCTAssertEqual(track.roll, Array(repeating: 0, count: track.count))
+
+        var shaped = npz
+        shaped["aspect"] = NDArray(shape: [1], values: [1], dtype: .f8)
+        XCTAssertThrowsError(try Track(npz: shaped))  // a shape without its tilt
+        shaped["roll"] = NDArray(shape: [1], values: [0], dtype: .f4)
+        XCTAssertThrowsError(try Track(npz: shaped))
+        shaped["roll"] = NDArray(
+            shape: [track.count], values: Array(repeating: 0, count: track.count), dtype: .f4)
+        XCTAssertEqual(try Track(npz: shaped).aspect, 1)
+        shaped["aspect"] = NDArray(shape: [0], values: [], dtype: .f8)
+        XCTAssertThrowsError(try Track(npz: shaped))
     }
 
     func testTrackRejectsBadShapes() throws {

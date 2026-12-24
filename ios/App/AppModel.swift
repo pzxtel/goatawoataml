@@ -45,7 +45,7 @@ import UIKit
                 session.add(
                     PoseFrame(
                         t: result.t, world: result.world, image: result.image,
-                        visibility: result.visibility, gravity: gravity)),
+                        visibility: result.visibility, gravity: gravity, aspect: result.aspect)),
                 legArrows(world: result.world, visibility: result.visibility, gravity: gravity))
         }
         camera.onStop = { handle([.finished(session.finish())], []) }

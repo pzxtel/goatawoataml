@@ -26,20 +26,26 @@ public struct Track: Equatable, Sendable {
     public var world: [[SIMD3<Double>]]  // F × 33 metres
     public var image: [[SIMD2<Double>]]  // F × 33 normalized
     public var visibility: [[Double]]  // F × 33
+    public var aspect: Double  // picture width / height once upright, NaN if unknown
+    public var roll: [Double]  // F camera roll in radians, 0 when level
 
     public init(
-        t: [Double], world: [[SIMD3<Double>]], image: [[SIMD2<Double>]], visibility: [[Double]]
+        t: [Double], world: [[SIMD3<Double>]], image: [[SIMD2<Double>]], visibility: [[Double]],
+        aspect: Double, roll: [Double]
     ) {
         precondition(
             world.count == t.count && image.count == t.count && visibility.count == t.count
                 && world.allSatisfy { $0.count == Landmark.count }
                 && image.allSatisfy { $0.count == Landmark.count }
-                && visibility.allSatisfy { $0.count == Landmark.count },
-            "Track arrays must be F, F × 33, F × 33, F × 33")
+                && visibility.allSatisfy { $0.count == Landmark.count }
+                && roll.count == t.count,
+            "Track arrays must be F, F × 33, F × 33, F × 33, F")
         self.t = t
         self.world = world
         self.image = image
         self.visibility = visibility
+        self.aspect = aspect
+        self.roll = roll
     }
 
     public var count: Int { t.count }
@@ -65,6 +71,10 @@ extension Track {
         let world = try array("world", [frames, n, 3])
         let image = try array("image", [frames, n, 2])
         let visibility = try array("visibility", [frames, n])
+        // Older records saved neither; a shape without its tilt is a damaged record.
+        let shaped = npz["aspect"] != nil
+        let aspect = shaped ? try array("aspect", [1])[0] : .nan
+        let roll = shaped ? try array("roll", [frames]) : Array(repeating: 0, count: frames)
         self.init(
             t: t,
             world: (0..<frames).map { f in
@@ -79,7 +89,8 @@ extension Track {
                     return SIMD2(image[at], image[at + 1])
                 }
             },
-            visibility: (0..<frames).map { f in Array(visibility[f * n..<(f + 1) * n]) })
+            visibility: (0..<frames).map { f in Array(visibility[f * n..<(f + 1) * n]) },
+            aspect: aspect, roll: roll)
     }
 
     /// The arrays of a walk record, in the record's dtypes.
@@ -95,6 +106,8 @@ extension Track {
                 values: image.flatMap { $0.flatMap { [$0.x, $0.y] } }, dtype: .f4)),
             ("visibility", NDArray(
                 shape: [count, n], values: visibility.flatMap { $0 }, dtype: .f4)),
+            ("aspect", NDArray(shape: [1], values: [aspect], dtype: .f8)),
+            ("roll", NDArray(shape: [count], values: roll, dtype: .f4)),
         ]
     }
 }

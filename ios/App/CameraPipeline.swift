@@ -8,6 +8,7 @@ struct PoseResult: Sendable {
     let t: Double  // seconds since the first camera frame
     let hostTime: Double  // the same moment on the host clock, which Core Motion uses
     let imageUp: ImageUp  // how the image was turned when MediaPipe saw it
+    let aspect: Double  // width / height of the image MediaPipe saw
     let world: [SIMD3<Double>]?
     let image: [SIMD2<Double>]?
     let visibility: [Double]?
@@ -48,7 +49,7 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
     private var delegates: [Delegate] = [.gpu, .cpu]  // still worth trying, best first
     private var delegateError: (any Error)?
     private var lastMs = -1
-    private var pending: [(ms: Int, time: Double, imageUp: ImageUp)] = []
+    private var pending: [(ms: Int, time: Double, imageUp: ImageUp, aspect: Double)] = []
     private var recent: [Double] = []  // the last 2 s of results, in seconds since the first frame
 
     /// The camera image as the preview shows it.
@@ -266,7 +267,8 @@ final class CameraPipeline: NSObject, ObservableObject, @unchecked Sendable {
         onResult?(
             PoseResult(
                 t: t, hostTime: frame.time,
-                imageUp: frame.imageUp, world: world, image: image, visibility: visibility))
+                imageUp: frame.imageUp, aspect: frame.aspect,
+                world: world, image: image, visibility: visibility))
 
         recent.append(t)
         recent.removeAll { $0 <= t - 2 }
@@ -316,11 +318,14 @@ extension CameraPipeline: AVCaptureVideoDataOutputSampleBufferDelegate {
         // Frames queued when the camera stopped are stale, and so are those taken before a turn:
         // they may still have the old orientation.
         guard running, time > staleUntil,
+            let pixels = sampleBuffer.imageBuffer,
             let image = try? MPImage(sampleBuffer: sampleBuffer),
             let landmarker = landmarker ?? makeLandmarker()
         else { return }
         lastMs = max(Int((time * 1000).rounded()), lastMs + 1)
-        pending.append((lastMs, time, imageUp))
+        // The buffer arrives already turned upright, so its own size is the picture's shape.
+        let aspect = Double(CVPixelBufferGetWidth(pixels)) / Double(CVPixelBufferGetHeight(pixels))
+        pending.append((lastMs, time, imageUp, aspect))
         if pending.count > 300 { pending.removeFirst() }  // 10 s without a result
         do {
             try landmarker.detectAsync(image: image, timestampInMilliseconds: lastMs)

@@ -18,7 +18,8 @@ final class LawTableTests: XCTestCase {
             t: t,
             world: Array(repeating: Array(repeating: .zero, count: 33), count: 5),
             image: Array(repeating: Array(repeating: .zero, count: 33), count: 5),
-            visibility: Array(repeating: Array(repeating: 1, count: 33), count: 5))
+            visibility: Array(repeating: Array(repeating: 1, count: 33), count: 5),
+            aspect: 1, roll: Array(repeating: 0, count: 5))
         XCTAssertEqual(track.fps, 7.5, accuracy: 1e-9)
         XCTAssertEqual(track.duration, 1.35)
         XCTAssertEqual(track.slice(1..<3).t, [0.1, 0.3])

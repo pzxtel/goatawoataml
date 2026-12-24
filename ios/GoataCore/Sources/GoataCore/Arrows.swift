@@ -26,7 +26,7 @@ public func legArrows(
     let body = bodyFrame(
         Track(
             t: [0], world: [points], image: [Array(repeating: .zero, count: n)],
-            visibility: [visibility]))
+            visibility: [visibility], aspect: .nan, roll: [0]))
     let forward = body.forward[0]
 
     return [Foot.left, .right].map { foot in

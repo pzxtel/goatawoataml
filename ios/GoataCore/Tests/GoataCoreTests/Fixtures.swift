@@ -7,7 +7,8 @@ func still(_ t: [Double], at point: SIMD3<Double> = .zero) -> Track {
         t: t,
         world: t.map { _ in Array(repeating: point, count: Landmark.count) },
         image: t.map { _ in Array(repeating: [0.5, 0.5], count: Landmark.count) },
-        visibility: t.map { _ in Array(repeating: 1, count: Landmark.count) })
+        visibility: t.map { _ in Array(repeating: 1, count: Landmark.count) },
+        aspect: .nan, roll: t.map { _ in 0 })
 }
 
 extension Track {
@@ -16,7 +17,7 @@ extension Track {
         let frames = r.clamped(to: 0..<count)
         return Track(
             t: Array(t[frames]), world: Array(world[frames]), image: Array(image[frames]),
-            visibility: Array(visibility[frames]))
+            visibility: Array(visibility[frames]), aspect: aspect, roll: Array(roll[frames]))
     }
 }
 
@@ -73,7 +74,13 @@ enum Fixtures {
             guard a.count == b.count else {
                 return "piece \(k): \(a.count) frames, expected \(b.count)"
             }
+            if differ(a.aspect, b.aspect) {
+                return "piece \(k): aspect \(a.aspect), expected \(b.aspect)"
+            }
             for f in 0..<a.count {
+                if differ(a.roll[f], b.roll[f]) {
+                    return "piece \(k) frame \(f): roll \(a.roll[f]), expected \(b.roll[f])"
+                }
                 if differ(a.t[f], b.t[f]) {
                     return "piece \(k) frame \(f): t \(a.t[f]), expected \(b.t[f])"
                 }

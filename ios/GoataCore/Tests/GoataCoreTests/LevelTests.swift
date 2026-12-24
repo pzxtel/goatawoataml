@@ -37,6 +37,18 @@ final class LevelTests: XCTestCase {
         assertClose(gravityInCameraFrame([0, 0, -1], imageUp: .deviceTop), [0, 0, 1])
     }
 
+    func testRollAngleTurnsThePictureUpright() {
+        for degrees in [-20.0, 0, 20] {
+            let r = degrees * Double.pi / 180
+            let gravity: SIMD3<Double> = [sin(r), cos(r), 0]
+            let roll = rollAngle(gravity)
+            XCTAssertEqual(roll, r, accuracy: 1e-12)
+            let (x, y) = (gravity.x, gravity.y)
+            XCTAssertEqual(x * cos(roll) - y * sin(roll), 0, accuracy: 1e-12)
+            XCTAssertEqual(x * sin(roll) + y * cos(roll), 1, accuracy: 1e-12)
+        }
+    }
+
     func testLevelUndoesRoll() throws {
         func roll(_ p: SIMD3<Double>) -> SIMD3<Double> {
             [cos(angle) * p.x - sin(angle) * p.y, sin(angle) * p.x + cos(angle) * p.y, p.z]

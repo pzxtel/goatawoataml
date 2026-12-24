@@ -79,6 +79,7 @@ public func clean(
         missing = rows.map { missing[$0] }
     }
     let t = rows.map { raw.t[$0] }
+    var roll = rows.map { raw.roll[$0] }
     var points: [Point] = []  // row × landmark, flat
     points.reserveCapacity(rows.count * n)
     for row in rows {
@@ -102,6 +103,9 @@ public func clean(
                     let at = f * n + i
                     points[at].replace(with: estimate, where: points[at] .!= points[at])
                 }
+                if roll[f].isNaN {
+                    roll[f] = Double(Float((1 - weight) * roll[gap - 1] + weight * roll[stop]))
+                }
             }
         } else {
             spans.append(first..<gap)
@@ -122,7 +126,8 @@ public func clean(
             t: Array(t[frames]),
             world: cleaned.map { $0.map { SIMD3(Double($0[0]), Double($0[1]), Double($0[2])) } },
             image: cleaned.map { $0.map { SIMD2(Double($0[4]), Double($0[5])) } },
-            visibility: rows[frames].map { raw.visibility[$0] }))
+            visibility: rows[frames].map { raw.visibility[$0] },
+            aspect: raw.aspect, roll: Array(roll[frames])))
     }
     return pieces
 }

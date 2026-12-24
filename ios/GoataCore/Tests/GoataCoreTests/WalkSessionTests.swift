@@ -16,7 +16,7 @@ final class WalkSessionTests: XCTestCase {
             return PoseFrame(
                 t: track.t[f], world: empty ? nil : track.world[f],
                 image: empty ? nil : track.image[f],
-                visibility: empty ? nil : track.visibility[f], gravity: gravity)
+                visibility: empty ? nil : track.visibility[f], gravity: gravity, aspect: track.aspect)
         }
     }
 
@@ -25,7 +25,7 @@ final class WalkSessionTests: XCTestCase {
     }
 
     private func empty(_ t: Double) -> PoseFrame {
-        PoseFrame(t: t, world: nil, image: nil, visibility: nil, gravity: down)
+        PoseFrame(t: t, world: nil, image: nil, visibility: nil, gravity: down, aspect: .nan)
     }
 
     /// The walks of each `.finished` event.
@@ -81,7 +81,7 @@ final class WalkSessionTests: XCTestCase {
             {
                 PoseFrame(
                     t: $0.t, world: $0.world, image: $0.image, visibility: $0.visibility,
-                    gravity: nil)
+                    gravity: nil, aspect: .nan)
             },
         ] {
             let session = WalkSession(table: table)
@@ -110,7 +110,7 @@ final class WalkSessionTests: XCTestCase {
             let events = (0..<100).flatMap { f in
                 session.add(f < 70 ? still30(f..<f + 1)[0] : PoseFrame(
                     t: Double(f) / 30, world: world, image: image, visibility: visibility,
-                    gravity: gravity))
+                    gravity: gravity, aspect: .nan))
             }
             XCTAssertEqual(finished(events).map { $0.map(\.track.count) }, [[70]], "case \(k)")
         }
@@ -225,6 +225,30 @@ final class WalkSessionTests: XCTestCase {
         let back = try Track(npz: NPZ.read(dataset.appendingPathComponent(meta.id + ".npz")))
         XCTAssertNil(Fixtures.firstDifference([back], [walk.track]))
         assertSame(scoreWalk(back, table: table), walk.scores)
+    }
+
+    func testWalkKeepsThePictureShapeAndEachFramesTilt() throws {
+        let tilt = (0..<90).map { Double($0) / 89 * 10 * Double.pi / 180 }
+        let session = WalkSession(table: try table())
+        for (f, frame) in still30(0..<90).enumerated() {
+            let lost = (40..<44).contains(f)
+            _ = session.add(PoseFrame(
+                t: frame.t, world: lost ? nil : frame.world, image: lost ? nil : frame.image,
+                visibility: lost ? nil : frame.visibility,
+                gravity: lost ? nil : [sin(tilt[f]), cos(tilt[f]), 0], aspect: 720.0 / 1280))
+        }
+        let walks = session.finish()
+        XCTAssertEqual(walks.map(\.track.count), [90])
+        let track = walks[0].track
+        XCTAssertEqual(track.aspect, 720.0 / 1280)
+        for f in 0..<90 {
+            // The lost frames lie on the straight line between their neighbours, as the tilt does.
+            let accuracy = (40..<44).contains(f) ? 1e-6 : 0
+            XCTAssertEqual(track.roll[f], Double(Float(tilt[f])), accuracy: accuracy, "\(f)")
+        }
+        let arrays = Dictionary(uniqueKeysWithValues: track.npzArrays())
+        XCTAssertEqual(arrays["aspect"]?.values, [720.0 / 1280])
+        XCTAssertEqual(arrays["roll"]?.dtype, .f4)
     }
 
     func testResultGapEndsAWalkUnlessTheRateIsLow() {

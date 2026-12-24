@@ -76,14 +76,7 @@ def _read_json(path: Path) -> dict:
 
 def save_record(rec: WalkRecord, dataset: Path) -> None:
     dataset.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(
-        dataset / f"{rec.id}.npz",
-        allow_pickle=False,
-        world=rec.track.world,
-        image=rec.track.image,
-        visibility=rec.track.visibility,
-        t=rec.track.t,
-    )
+    np.savez_compressed(dataset / f"{rec.id}.npz", allow_pickle=False, **rec.track.to_arrays())
     save_meta(rec, dataset)
 
 
@@ -96,10 +89,7 @@ def save_meta(rec: WalkRecord, dataset: Path) -> None:
 def load_record(dataset: Path, rec_id: str) -> WalkRecord:
     meta = _read_json(dataset / f"{rec_id}.json")
     with np.load(dataset / f"{rec_id}.npz", allow_pickle=False) as arrays:
-        track = Track(
-            t=arrays["t"], world=arrays["world"], image=arrays["image"],
-            visibility=arrays["visibility"],
-        )
+        track = Track.from_arrays(arrays)
     return WalkRecord(rec_id, track, meta)
 
 

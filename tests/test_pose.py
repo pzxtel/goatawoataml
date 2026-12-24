@@ -2,6 +2,7 @@ import os
 import socket
 import sys
 from contextlib import nullcontext
+from dataclasses import replace
 from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 
 from goata import pose
 from goata.laws import score_walk
-from goata.track import LEFT_FOOT_INDEX, LEFT_HIP, LEFT_KNEE, N_LANDMARKS, Track
+from goata.track import LEFT_FOOT_INDEX, LEFT_HIP, LEFT_KNEE, N_LANDMARKS
 from tests.synth import synth_walk
 
 
@@ -170,6 +171,22 @@ def test_extract_raw_preserves_timestamps_and_missing_rows(monkeypatch):
     assert (previews[0][2] == 999).all()
 
 
+@pytest.mark.parametrize(('height', 'width'), [(720, 1280), (1280, 720)])
+def test_extract_raw_stores_the_upright_shape(monkeypatch, height, width):
+    rgb = np.zeros((height, width, 3), dtype=np.uint8)
+    monkeypatch.setattr(pose, 'read_frames', lambda _: iter((n / 30, rgb) for n in range(3)))
+    missing = SimpleNamespace(pose_world_landmarks=[], pose_landmarks=[])
+    landmarker = SimpleNamespace(detect_for_video=lambda frame, timestamp: missing)
+    monkeypatch.setattr(
+        pose.vision.PoseLandmarker, 'create_from_options', lambda _: nullcontext(landmarker))
+
+    raw = pose.extract_raw(Path('walk.mov'), Path('pose_landmarker_full.task'))
+
+    assert raw.aspect == width / height
+    assert raw.roll.dtype == np.float32
+    np.testing.assert_array_equal(raw.roll, np.zeros(3))
+
+
 @pytest.mark.skipif(
     sys.platform != 'win32' or not Path('models/pose_landmarker_full.task').is_file(),
     reason='needs Windows and the downloaded pose model',
@@ -194,6 +211,22 @@ def test_mediapipe_statistics_go_to_the_dead_proxy(monkeypatch):
         pose.extract_raw(Path('walk.mov'), Path('models/pose_landmarker_full.task'))
         listener.join(10)
     assert requests == [b'CONNECT play.googleapis.com:443 HTTP/1.0']
+
+
+def test_clean_fills_the_tilt_across_a_short_gap_only_where_it_is_missing():
+    track = synth_walk(aspect=16 / 9)
+    track.roll = np.linspace(0, 0.2, len(track), dtype=np.float32)
+    expected = track.roll.copy()
+    track.world[40:44] = track.image[40:44] = track.visibility[40:44] = np.nan
+    track.roll[40:43] = np.nan
+    expected[43] = track.roll[43] = 0.5  # Known, so it stays.
+    source = track.roll.copy()
+
+    cleaned, = pose.clean(track)
+
+    np.testing.assert_allclose(cleaned.roll, expected, atol=1e-6)
+    assert cleaned.roll.dtype == np.float32 and cleaned.aspect == 16 / 9
+    np.testing.assert_array_equal(track.roll, source)
 
 
 def test_low_visibility_becomes_nan_without_changing_source():
@@ -328,19 +361,22 @@ def test_clean_selects_one_tracked_row_per_time_before_scoring(first_missing):
     np.testing.assert_array_equal(track.world, source_world)
 
 
-def test_clean_restores_time_order_before_smoothing_and_scoring():
+def test_clean_keeps_the_tilt_with_its_rows():
     track = synth_walk()
+    track.roll = np.linspace(0, 0.2, len(track), dtype=np.float32)
     expected, = pose.clean(track)
     order = np.arange(len(track))
     order[[20, 30]] = order[[30, 20]]
     order = np.insert(order, 50, 0)
-    shuffled = Track(
-        track.t[order], track.world[order], track.image[order], track.visibility[order],
+    shuffled = replace(
+        track, t=track.t[order], world=track.world[order], image=track.image[order],
+        visibility=track.visibility[order], roll=track.roll[order],
     )
 
     actual, = pose.clean(shuffled)
     np.testing.assert_array_equal(actual.t, expected.t)
     np.testing.assert_array_equal(actual.world, expected.world)
+    np.testing.assert_array_equal(actual.roll, expected.roll)
     assert score_walk(actual) == score_walk(expected)
 
 

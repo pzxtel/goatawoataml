@@ -122,11 +122,15 @@ def extract_raw(
     missing_image = np.full((N_LANDMARKS, 2), np.nan, dtype=np.float32)
     missing_visibility = np.full(N_LANDMARKS, np.nan, dtype=np.float32)
     timestamp_ms = -1
+    aspect = np.nan
     with vision.PoseLandmarker.create_from_options(options) as landmarker:
         for t, rgb in read_frames(video):
             timestamp_ms = max(round(t * 1000), timestamp_ms + 1)
             frame = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             result = landmarker.detect_for_video(frame, timestamp_ms)
+            if not times:
+                # shortcut: assumes square pixels and one size per clip; read the stream's pixel shape if odd footage turns up
+                aspect = rgb.shape[1] / rgb.shape[0]
             times.append(t)
             image_landmarks = None
             if result.pose_landmarks and result.pose_world_landmarks:
@@ -147,6 +151,8 @@ def extract_raw(
         np.array(world, dtype=np.float32).reshape(-1, N_LANDMARKS, 3),
         np.array(image, dtype=np.float32).reshape(-1, N_LANDMARKS, 2),
         np.array(visibility, dtype=np.float32).reshape(-1, N_LANDMARKS),
+        aspect,
+        np.zeros(len(times), np.float32),  # The PC assumes a level tripod.
     )
 
 
@@ -175,7 +181,7 @@ def clean(
     """Mask low-confidence and offscreen points, bridge brief hip gaps, and smooth."""
     if not len(track):
         return []
-    t, visibility = track.t, track.visibility
+    t, visibility, roll = track.t, track.visibility, track.roll.copy()
     visible = np.isfinite(visibility) & (visibility >= min_vis)
     # MediaPipe can predict confident 3D landmarks beyond the image boundaries.
     visible &= ((track.image >= 0) & (track.image <= 1)).all(axis=2)
@@ -186,7 +192,9 @@ def clean(
         # Smoothing requires sorted times. Prefer a tracked row at each duplicate.
         order = np.lexsort((missing, t))
         rows = order[np.r_[True, np.diff(t[order]) != 0]]
-        t, world, image, visibility, missing = (a[rows] for a in (t, world, image, visibility, missing))
+        t, world, image, visibility, roll, missing = (
+            a[rows] for a in (t, world, image, visibility, roll, missing)
+        )
 
     # Allow roundoff in inclusive comparisons of elapsed video times.
     tolerance = 4 * np.spacing(max(1.0, abs(float(t[0])), abs(float(t[-1]))))
@@ -204,6 +212,9 @@ def clean(
                 gap = points[start:stop]
                 estimate = (1 - weight) * points[start - 1] + weight * points[stop]
                 np.copyto(gap, estimate, where=np.isnan(gap))
+            gap = roll[start:stop]
+            w = weight[:, 0, 0]
+            np.copyto(gap, (1 - w) * roll[start - 1] + w * roll[stop], where=np.isnan(gap))
         else:
             spans.append((first, start))
             first = stop
@@ -220,5 +231,7 @@ def clean(
             _smooth(piece_t, world[frames], smooth_s, tolerance),
             _smooth(piece_t, image[frames], smooth_s, tolerance),
             visibility[frames].copy(),
+            track.aspect,
+            roll[frames].copy(),
         ))
     return pieces

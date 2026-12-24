@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -112,9 +112,9 @@ def law_score(law: Law, m: float) -> float:
 
 def score_walk(track: Track) -> WalkScores:
     # Score in float64 so the caller's array dtype cannot change the result.
-    track = Track(
-        track.t, track.world.astype(np.float64), track.image.astype(np.float64),
-        track.visibility.astype(np.float64),
+    track = replace(
+        track, world=track.world.astype(np.float64), image=track.image.astype(np.float64),
+        visibility=track.visibility.astype(np.float64),
     )
     body = body_frame(track)
     events = detect_events(track, body)

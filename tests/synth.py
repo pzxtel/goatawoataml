@@ -1,5 +1,7 @@
 """Deterministic walking skeletons with known geometry."""
 
+from dataclasses import replace
+
 import numpy as np
 
 from goata import track as lm
@@ -71,7 +73,10 @@ def synth_raw(case: str) -> Track:
         visibility[:, feet + [lm.LEFT_KNEE, lm.RIGHT_KNEE]] = 0.3
         # A split leaves a first piece with too few steps.
         lose_hips(np.arange(66, 81))
-    return Track(t, world, image, visibility)
+    return replace(
+        track, t=t, world=world, image=image, visibility=visibility,
+        roll=np.zeros(len(t), np.float32),
+    )
 
 
 def synth_walk(
@@ -91,6 +96,8 @@ def synth_walk(
     knee_forward=0.0,
     knee_out_deg=0.0,
     ankle_collapse=0.0,
+    aspect=1.0,
+    roll_deg=0.0,
 ) -> Track:
     """Alternate contacts at two steps per second, with half-second rests."""
     walk_time = n_steps * 0.5
@@ -177,5 +184,10 @@ def synth_walk(
     left = np.column_stack((np.cos(yaw), np.zeros_like(yaw), np.sin(yaw)))
     basis = np.stack((forward, left, np.broadcast_to(lm.UP, forward.shape)), axis=1)
     world = body @ basis
-    image = 0.5 + world[:, :, :2] / (4.0 + world[:, :, 2:])
-    return Track(t, world, image, np.ones((len(t), lm.N_LANDMARKS)))
+    u = world[:, :, :2] / (4.0 + world[:, :, 2:])
+    r = np.radians(roll_deg)
+    image = 0.5 + np.stack((
+        (u[..., 0] * np.cos(r) + u[..., 1] * np.sin(r)) / aspect,
+        u[..., 1] * np.cos(r) - u[..., 0] * np.sin(r),
+    ), axis=-1)
+    return Track(t, world, image, np.ones((len(t), lm.N_LANDMARKS)), aspect, np.full(len(t), r))

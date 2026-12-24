@@ -26,6 +26,19 @@ def test_shapes_and_timing():
     assert np.allclose(toes[frames + 3, sides], 0.90)
 
 
+def test_shape_and_roll_only_move_the_picture():
+    plain = synth_walk()
+    turned = synth_walk(aspect=16 / 9, roll_deg=10)
+    assert np.array_equal(turned.world, plain.world)
+    assert turned.aspect == 16 / 9 and plain.aspect == 1.0
+    assert np.allclose(turned.roll, np.radians(10)) and not plain.roll.any()
+
+    r = np.radians(10)
+    x, y = (turned.image[..., 0] - 0.5) * turned.aspect, turned.image[..., 1] - 0.5
+    undone = 0.5 + np.stack((x * np.cos(r) - y * np.sin(r), x * np.sin(r) + y * np.cos(r)), axis=-1)
+    np.testing.assert_allclose(undone, plain.image, rtol=0, atol=1e-12)
+
+
 def test_facing_camera_left_hip_on_plus_x():
     tr = synth_walk(yaw_deg=0)
     assert np.all(tr.world[:, LEFT_HIP, 0] > tr.world[:, RIGHT_HIP, 0])

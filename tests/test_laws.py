@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -242,8 +244,8 @@ def test_float32_and_float64_tracks_score_identically():
     t64 = synth_walk(n_steps=16, turn_to_yaw=90)
     # Noise leaves no exact values for float32 arithmetic to get right by luck.
     world = t64.world + np.random.default_rng(0).normal(0, 1e-3, t64.world.shape)
-    t32 = Track(t64.t, world.astype(np.float32), t64.image.astype(np.float32), t64.visibility.astype(np.float32))
-    t32_as_64 = Track(t64.t, t32.world.astype(float), t32.image.astype(float), t32.visibility.astype(float))
+    t32 = replace(t64, world=world.astype(np.float32), image=t64.image.astype(np.float32), visibility=t64.visibility.astype(np.float32))
+    t32_as_64 = replace(t64, world=t32.world.astype(float), image=t32.image.astype(float), visibility=t32.visibility.astype(float))
     a, b = score_walk(t32), score_walk(t32_as_64)
     for name in a.laws:
         assert a.laws[name].measurement == b.laws[name].measurement

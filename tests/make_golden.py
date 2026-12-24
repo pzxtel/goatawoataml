@@ -1,6 +1,7 @@
 """Regenerate the phone-port fixtures with uv run python -m tests.make_golden."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +9,6 @@ import numpy as np
 from goata import laws
 from goata.gait import body_frame, detect_events
 from goata.pose import clean
-from goata.track import Track
 from goata.views import VIEWS
 from tests.synth import synth_raw, synth_walk
 
@@ -62,7 +62,7 @@ def expected_scores(track):
 
 def expected_events(track):
     # Detect in float64, as score_walk does.
-    track = Track(track.t, track.world.astype(float), track.image, track.visibility)
+    track = replace(track, world=track.world.astype(float))
     events = detect_events(track, body_frame(track))
     return {
         key: [[c.frame, c.foot] for c in getattr(events, key)]

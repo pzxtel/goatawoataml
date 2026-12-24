@@ -25,6 +25,8 @@ class Track:
     world: np.ndarray  # (F, 33, 3) metres
     image: np.ndarray  # (F, 33, 2) normalized coordinates
     visibility: np.ndarray  # (F, 33)
+    aspect: float  # picture width / height once upright, NaN if unknown
+    roll: np.ndarray  # (F,) camera roll in radians, 0 when level
 
     def __len__(self) -> int:
         return len(self.t)
@@ -41,5 +43,23 @@ class Track:
         """Select frames [start, stop), retaining original timestamps."""
         frames = slice(start, stop)
         return Track(
-            self.t[frames], self.world[frames], self.image[frames], self.visibility[frames]
+            self.t[frames], self.world[frames], self.image[frames], self.visibility[frames],
+            self.aspect, self.roll[frames],
         )
+
+    def to_arrays(self) -> dict[str, np.ndarray]:
+        """The arrays a record saves."""
+        return {
+            "t": self.t, "world": self.world, "image": self.image, "visibility": self.visibility,
+            "aspect": np.array([self.aspect], np.float64), "roll": self.roll.astype(np.float32),
+        }
+
+    @classmethod
+    def from_arrays(cls, arrays) -> "Track":
+        t = arrays["t"]
+        # Older records saved neither; a shape without its tilt is a damaged record.
+        if "aspect" in arrays:
+            aspect, roll = float(arrays["aspect"][0]), arrays["roll"]
+        else:
+            aspect, roll = np.nan, np.zeros(len(t), np.float32)
+        return cls(t, arrays["world"], arrays["image"], arrays["visibility"], aspect, roll)

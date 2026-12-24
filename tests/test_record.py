@@ -2,6 +2,7 @@ import json
 from uuid import UUID
 
 import numpy as np
+import pytest
 
 from goata.laws import RULES_VERSION, rule_labels, score_walk
 from goata.record import (
@@ -14,6 +15,7 @@ from goata.record import (
     save_record,
     video_for,
 )
+from goata.track import Track
 from tests.synth import synth_walk
 
 
@@ -32,10 +34,44 @@ def test_roundtrip(tmp_path):
     assert back.meta == rec.meta
     assert back.track.t.dtype == np.float64
     with np.load(tmp_path / f"{rec.id}.npz", allow_pickle=False) as arrays:
-        assert set(arrays.files) == {"world", "image", "visibility", "t"}
+        assert set(arrays.files) == {"world", "image", "visibility", "t", "aspect", "roll"}
         for name in arrays.files:
             assert np.issubdtype(arrays[name].dtype, np.number)
             np.testing.assert_array_equal(getattr(back.track, name), getattr(track, name))
+
+
+def test_shape_and_tilt_survive_saving(tmp_path):
+    track = synth_walk(aspect=9 / 16, roll_deg=10)
+    rec = new_record(track, score_walk(track), "recorded", "auto")
+    save_record(rec, tmp_path)
+
+    back = load_record(tmp_path, rec.id).track
+
+    assert back.aspect == 9 / 16
+    assert back.roll.dtype == np.float32
+    np.testing.assert_allclose(back.roll, np.radians(10), atol=1e-7)
+    with np.load(tmp_path / f"{rec.id}.npz") as arrays:
+        assert arrays["aspect"].shape == (1,) and arrays["aspect"].dtype == np.float64
+    assert json.loads((tmp_path / f"{rec.id}.json").read_text()).keys() == META_KEYS
+
+
+def test_older_record_has_no_picture_shape():
+    arrays = synth_walk().to_arrays()
+    del arrays["aspect"], arrays["roll"]
+
+    track = Track.from_arrays(arrays)
+
+    assert np.isnan(track.aspect)
+    assert track.roll.dtype == np.float32
+    assert len(track.roll) == len(track) and (track.roll == 0).all()
+
+
+def test_shape_without_tilt_is_damaged():
+    arrays = synth_walk().to_arrays()
+    del arrays["roll"]
+
+    with pytest.raises(KeyError):
+        Track.from_arrays(arrays)
 
 
 def test_meta_has_exactly_the_spec_keys():

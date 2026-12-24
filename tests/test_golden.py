@@ -2,6 +2,7 @@
 
 import json
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -43,7 +44,7 @@ def load_track(name):
     assert path.is_file(), f"missing golden fixture: {path.name}"
     with np.load(path, allow_pickle=False) as arrays:
         assert set(arrays.files) == {"t", "world", "image", "visibility"}
-        track = Track(**arrays)
+        track = Track.from_arrays(arrays)
     assert track.t.dtype == np.float64
     return track
 
@@ -61,7 +62,7 @@ def assert_scores(track, expected):
 
 def assert_events(track, expected):
     # Detect in float64, as score_walk does.
-    track = Track(track.t, track.world.astype(float), track.image, track.visibility)
+    track = replace(track, world=track.world.astype(float))
     events = detect_events(track, body_frame(track))
     for key in ("contacts", "toe_offs"):
         assert [[c.frame, c.foot] for c in getattr(events, key)] == expected[key], key

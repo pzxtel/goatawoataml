@@ -1,7 +1,7 @@
 # GoataWoataML: measure from the flat picture (rules version 4)
 
 Date: 2026-12-23
-Status: draft for approval
+Status: approved by the owner on 2026-12-23
 Builds on: the [Stage 1](2026-12-09-gait-analyzer-design.md),
 [Stage 2](2026-12-18-gait-analyzer-stage2-design.md) and
 [coaching rules](2026-12-23-coaching-rules-design.md) designs. Their guardrails still hold.
@@ -136,13 +136,13 @@ The label tool's contact marks use the same steps.
 | Back chain / stack | picture | side (was side, diagonal) | yes, 2 |
 | Heel away | picture | side (was side, diagonal) | yes, 1 |
 | Limb cadence | 3D | side, diagonal | yes, 0.5 |
-| Head control | 3D | side (was all) | **no** (was 1) *(proposed)* |
+| Head control | 3D | side (was all) | **no** (was 1) |
 | Ankle collapse | 3D | front (was front, back) | no |
 
 - Knee vs foot becomes `experimental` with the label "Knee vs foot (exp)" (owner: it stops counting).
-- **Head control becomes `experimental` too**, labelled "Head control (exp)". This differs from what
-  the owner picked. The owner was told it worked from the side; the closer test showed that rested on
-  one unusual person. It's still measured and shown.
+- **Head control becomes `experimental` too**, labelled "Head control (exp)" (owner, on
+  approval). An earlier test seemed to show it worked from the side, but that rested on one unusual
+  person. It's still measured and shown.
 - `Law` gains one field, `flat`: true for the four picture laws. It goes into `laws.json` and the Swift
   `LawSpec`, so the choice lives in one place.
 - Training still gets every law's measurement, counted or not, as now.
@@ -160,7 +160,7 @@ What a walk now gets:
 
 ### Arrows
 
-*(Proposed.)* The knee arrow's red and green come from the same reading as Knee vs foot. In 8 of 10
+(Owner, on approval.) The knee arrow's red and green come from the same reading as Knee vs foot. In 8 of 10
 front walks, every coloured arrow was red. So the knee arrow is always **grey and solid**, in
 `analyze --show`, the label tool and the iPhone app. It still appears only when the bend is readable,
 and the foot arrow is unchanged. The outside/inside state and its colours are removed.
@@ -220,8 +220,9 @@ PC has no dataset yet.
 
 ### Acceptance on real walks
 
-Before merging, the finished tool is run once more on the same 200 clips. Video is deleted after the
-skeletons are extracted. It passes if:
+Before merging, the finished tool scores the same 200 clips again from their saved raw skeletons, since
+pose extraction doesn't change. 20 of them are also downloaded again to check the whole path from
+video, which is deleted afterwards. It passes if:
 
 | Check | Throwaway version | Pass |
 |---|---|---|

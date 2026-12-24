@@ -1,14 +1,14 @@
 {
-  "rules_version": "3",
+  "rules_version": "4",
   "laws": {
     "straight_feet": {
-      "measurement": 0.03123428722312594,
+      "measurement": 0.04164571629750292,
       "score": 100.0,
       "reason": null
     },
     "narrow_base": {
-      "measurement": 0.46027271322603197,
-      "score": 100.0,
+      "measurement": 0.5070836135331369,
+      "score": 98.98805520955187,
       "reason": null
     },
     "knee_vs_foot": {
@@ -17,8 +17,8 @@
       "reason": null
     },
     "knee_bow": {
-      "measurement": -0.9045277702266393,
-      "score": 59.0452777022664,
+      "measurement": -1.3107776483590017,
+      "score": 63.107776483590015,
       "reason": null
     },
     "level_columns": {
@@ -27,13 +27,13 @@
       "reason": null
     },
     "back_chain": {
-      "measurement": -1.9999996920456466,
-      "score": 60.00000615908707,
+      "measurement": -2.011425877742945,
+      "score": 59.7714824451411,
       "reason": null
     },
     "heel_away": {
-      "measurement": 5.000578211092905,
-      "score": 99.99614525938064,
+      "measurement": 4.102604186434301,
+      "score": 100.0,
       "reason": null
     },
     "limb_cadence": {
@@ -42,7 +42,7 @@
       "reason": null
     },
     "head_control": {
-      "measurement": 0.00013906344967086202,
+      "measurement": 0.00013870926369514966,
       "score": 100.0,
       "reason": null
     },
@@ -52,7 +52,7 @@
       "reason": null
     }
   },
-  "overall": 87.11178531097978,
+  "overall": 86.07515253922637,
   "contacts": [
     [
       23,
@@ -81,10 +81,6 @@
     [
       113,
       "left"
-    ],
-    [
-      128,
-      "right"
     ],
     [
       143,
@@ -147,10 +143,6 @@
     [
       113,
       "right"
-    ],
-    [
-      128,
-      "left"
     ],
     [
       143,

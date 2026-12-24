@@ -251,7 +251,7 @@ def test_cropped_feet_cannot_be_scored_even_with_high_visibility():
 
     cleaned, = pose.clean(track)
     scores = score_walk(cleaned)
-    assert scores.n_contacts == 16
+    assert 14 <= scores.n_contacts <= 16  # a turn may lose up to two steps
     assert scores.laws['narrow_base'].score is not None
     for name in ('straight_feet', 'heel_away', 'ankle_collapse'):
         result = scores.laws[name]

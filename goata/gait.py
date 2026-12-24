@@ -12,8 +12,8 @@ from goata.track import LEFT_ANKLE, LEFT_HIP, RIGHT_ANKLE, RIGHT_HIP, UP, Track
 
 @dataclass
 class BodyFrame:
-    forward: np.ndarray  # (F, 3) horizontal unit vectors
-    left: np.ndarray  # (F, 3) horizontal unit vectors
+    forward: np.ndarray  # (F, 3) horizontal unit vectors, or zero in goata.flat's
+    left: np.ndarray  # (F, 3) horizontal unit vectors, or zero in goata.flat's
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,7 @@ def body_frame(track: Track) -> BodyFrame:
     return BodyFrame(forward=smooth(np.cross(hips, UP)), left=smooth(hips))
 
 
-def _event_frames(signal: np.ndarray, distance: float) -> np.ndarray:
+def _event_frames(signal: np.ndarray, distance: float, prominence: float) -> np.ndarray:
     """Measure prominence within each visible stretch, spacing across the track."""
     finite = np.isfinite(signal)
     # Only genuine local peaks compete for spacing. Filling gaps in the
@@ -63,7 +63,7 @@ def _event_frames(signal: np.ndarray, distance: float) -> np.ndarray:
     candidates = np.full(len(signal), -np.inf)
     edges = np.diff(finite, prepend=False, append=False)
     for start, stop in np.flatnonzero(edges).reshape(-1, 2):
-        peaks, _ = find_peaks(signal[start:stop], prominence=0.05)
+        peaks, _ = find_peaks(signal[start:stop], prominence=prominence)
         candidates[start + peaks] = signal[start + peaks]
     # Rank the heights: scipy's order for equal peaks is unstable. The later one wins.
     peaks = np.flatnonzero(np.isfinite(candidates))
@@ -72,18 +72,26 @@ def _event_frames(signal: np.ndarray, distance: float) -> np.ndarray:
 
 
 def detect_events(track: Track, body: BodyFrame) -> GaitEvents:
-    """Find Zeni peaks and troughs in each ankle's fore-aft displacement."""
+    """Find contacts (peaks) and toe-offs (troughs) in the flat track and axes of goata.flat.
+
+    Side and diagonal frames read how far each ankle is ahead of mid-hip; front and back
+    frames read how much lower in the picture it is than the other ankle.
+    """
     events = GaitEvents([], [])
     if len(track) < 3:
         return events
 
-    mid_hip = (track.world[:, LEFT_HIP] + track.world[:, RIGHT_HIP]) / 2
-    distance = max(1, _frames(0.4, track.fps))
-    for foot, ankle in (("left", LEFT_ANKLE), ("right", RIGHT_ANKLE)):
-        signal = np.sum((track.world[:, ankle] - mid_hip) * body.forward, axis=1)
-        for values, output in ((signal, events.contacts), (-signal, events.toe_offs)):
-            for frame in _event_frames(values, distance):
-                output.append(Contact(int(frame), foot, float(track.t[frame])))
+    distance = max(1, _frames(0.6, track.fps))
+    ahead, across = body.forward[:, 0], body.left[:, 0]
+    for foot, ankle, other in (("left", LEFT_ANKLE, RIGHT_ANKLE), ("right", RIGHT_ANKLE, LEFT_ANKLE)):
+        x, y = track.world[:, ankle, 0], track.world[:, ankle, 1]
+        for signal, prominence in (
+            (np.where(ahead != 0, x * ahead, np.nan), 0.15),
+            (np.where(across != 0, (y - track.world[:, other, 1]) * across, np.nan), 0.03),
+        ):
+            for values, output in ((signal, events.contacts), (-signal, events.toe_offs)):
+                for frame in _event_frames(values, distance, prominence):
+                    output.append(Contact(int(frame), foot, float(track.t[frame])))
 
     events.contacts.sort(key=lambda c: c.frame)
     events.toe_offs.sort(key=lambda c: c.frame)

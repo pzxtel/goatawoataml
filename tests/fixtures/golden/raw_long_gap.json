@@ -1,5 +1,5 @@
 {
-  "rules_version": "3",
+  "rules_version": "4",
   "pieces": [
     {
       "start": 73,
@@ -52,7 +52,7 @@
         "straight_feet": {
           "measurement": null,
           "score": null,
-          "reason": "no front/back/diagonal view"
+          "reason": "no front view"
         },
         "narrow_base": {
           "measurement": null,
@@ -62,7 +62,7 @@
         "knee_vs_foot": {
           "measurement": null,
           "score": null,
-          "reason": "no front/back view"
+          "reason": "no front view"
         },
         "knee_bow": {
           "measurement": null,
@@ -80,7 +80,7 @@
           "reason": null
         },
         "heel_away": {
-          "measurement": 2.7779532285072572,
+          "measurement": 2.7779265625116083,
           "score": 100.0,
           "reason": null
         },
@@ -97,7 +97,7 @@
         "ankle_collapse": {
           "measurement": null,
           "score": null,
-          "reason": "no front/back view"
+          "reason": "no front view"
         }
       },
       "overall": 100.0
@@ -161,7 +161,7 @@
         "straight_feet": {
           "measurement": null,
           "score": null,
-          "reason": "no front/back/diagonal view"
+          "reason": "no front view"
         },
         "narrow_base": {
           "measurement": null,
@@ -171,7 +171,7 @@
         "knee_vs_foot": {
           "measurement": null,
           "score": null,
-          "reason": "no front/back view"
+          "reason": "no front view"
         },
         "knee_bow": {
           "measurement": null,
@@ -189,7 +189,7 @@
           "reason": null
         },
         "heel_away": {
-          "measurement": 2.7779531940024587,
+          "measurement": 2.777927246541063,
           "score": 100.0,
           "reason": null
         },
@@ -206,7 +206,7 @@
         "ankle_collapse": {
           "measurement": null,
           "score": null,
-          "reason": "no front/back view"
+          "reason": "no front view"
         }
       },
       "overall": 100.0

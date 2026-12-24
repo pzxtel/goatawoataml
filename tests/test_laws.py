@@ -4,9 +4,18 @@ import numpy as np
 import pytest
 
 from goata import track as lm
+from goata.flat import step_events
 from goata.laws import LAWS, law_label, law_score, overall_label, rule_labels, score_walk
-from goata.track import Track
-from tests.synth import synth_walk
+from goata.measures import contact_pitch_deg
+from tests.synth import ctx_for, hide, project, synth_walk
+
+HEELS_AND_TOES = [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]
+
+
+def walk_measures(track):
+    """The measurements of the four laws read from the flat picture."""
+    laws = score_walk(track).laws
+    return {law.name: laws[law.name].measurement for law in LAWS if law.flat}
 
 
 def test_law_score_both_directions():
@@ -16,33 +25,84 @@ def test_law_score_both_directions():
     assert [law_score(back, m) for m in (-6, -2.5, 0, 2.5, 6)] == [0, 50, 100, 50, 0]
 
 
-@pytest.mark.parametrize(
-    ("yaw", "seen", "hidden", "reason"),
-    [
-        (0, "straight_feet", "back_chain", "no side/diagonal view"),
-        (90, "back_chain", "straight_feet", "no front/back/diagonal view"),
-    ],
-)
-def test_view_gates_laws(yaw, seen, hidden, reason):
-    scores = score_walk(synth_walk(yaw_deg=yaw))
-    assert scores.laws[seen].score is not None
-    assert scores.laws[hidden].reason == reason
-    assert scores.laws[hidden].measurement is None
-    assert scores.laws[hidden].score is None
+def test_broken_depth_changes_nothing():
+    track = synth_walk(yaw_deg=180, knee_forward=0.06, valgus_deg=4)
+    # From behind the 3D hips come out narrow and the feet short.
+    world = track.world.copy()
+    hips = world[:, [lm.LEFT_HIP, lm.RIGHT_HIP]]
+    world[:, [lm.LEFT_HIP, lm.RIGHT_HIP]] = hips.mean(axis=1, keepdims=True) * 0.4 + hips * 0.6
+    heels, toes = [lm.LEFT_HEEL, lm.RIGHT_HEEL], [lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]
+    world[:, toes] = world[:, heels] + 0.25 * (world[:, toes] - world[:, heels])
+    broken = replace(track, world=world)
+    assert walk_measures(broken) == walk_measures(track)
+    assert step_events(broken) == step_events(track)
+
+
+@pytest.mark.parametrize("walk", [{}, {"step_width": 0.05, "valgus_deg": 5}, {"step_width": 0.2, "valgus_deg": -4}])
+def test_front_equals_back(walk):
+    front, back = (walk_measures(synth_walk(yaw_deg=yaw, knee_forward=0.06, **walk)) for yaw in (0, 180))
+    assert front["narrow_base"] == pytest.approx(back["narrow_base"], abs=1e-3)
+    assert front["knee_bow"] == pytest.approx(back["knee_bow"], abs=0.5)     # perspective
+
+
+@pytest.mark.parametrize(("yaw", "law", "reason"), [
+    (0, "back_chain", "no side view"), (0, "head_control", "no side view"),
+    (90, "straight_feet", "no front view"), (90, "knee_bow", "no front/back view"),
+    (180, "straight_feet", "no front view"), (180, "knee_vs_foot", "no front view"),
+    (180, "ankle_collapse", "no front view"), (45, "back_chain", "no side view"),
+    (45, "heel_away", "no side view"),
+])
+def test_view_gates_laws(yaw, law, reason):
+    result = score_walk(synth_walk(yaw_deg=yaw)).laws[law]
+    assert result.reason == reason
+    assert result.measurement is None
+    assert result.score is None
+
+
+@pytest.mark.parametrize(("yaw", "hidden", "counted", "has_overall"), [
+    (0, [], ["straight_feet", "narrow_base", "knee_bow", "level_columns"], True),
+    (180, [], ["narrow_base", "knee_bow", "level_columns"], True),
+    (90, [], ["back_chain", "heel_away", "limb_cadence"], True),
+    (90, [lm.LEFT_WRIST, lm.RIGHT_WRIST], ["back_chain", "heel_away"], False),
+])
+def test_what_one_sided_walks_get(yaw, hidden, counted, has_overall):
+    track = synth_walk(yaw_deg=yaw, knee_forward=0.06)
+    hide(track, slice(None), hidden)
+    scores = score_walk(track)
+    assert scores.overall_laws == counted
+    assert (scores.overall is not None) == has_overall
+
+
+@pytest.mark.parametrize("aspect", [np.nan, 0.0, np.inf])
+def test_no_picture_shape_is_cant_tell(aspect):
+    scores = score_walk(replace(synth_walk(), aspect=aspect))
+    assert {result.reason for result in scores.laws.values()} == {"picture shape not saved"}
+    assert all(result.score is None and result.measurement is None for result in scores.laws.values())
+    assert scores.overall is None
+    assert scores.n_contacts == 0
+
+
+def test_experimental_labels():
+    assert {law.name: law.label for law in LAWS if law.experimental} == {
+        "knee_vs_foot": "Knee vs foot (exp)", "head_control": "Head control (exp)",
+        "ankle_collapse": "Ankle collapse (exp)",
+    }
 
 
 def test_turn_scores_front_and_side_using_only_allowed_samples():
     track = synth_walk(n_steps=16, yaw_deg=0, turn_to_yaw=90, step_width=0.08, knee_forward=0.06)
+    # Lean forward in the pure front segment only. Back chain should still
+    # see the stacked trunk through the side segment.
+    track.world[track.t < 3, lm.LEFT_SHOULDER, 2] -= 0.1
+    track.world[track.t < 3, lm.RIGHT_SHOULDER, 2] -= 0.1
+    track.image = project(track.world)
     baseline = score_walk(track)
     # Widen the stance late in the pure side segment. The front-only
     # narrow-base measurement should still see the original 0.08 m.
     side = track.t >= 6
     track.world[side, lm.LEFT_ANKLE, 2] += 0.3
     track.world[side, lm.RIGHT_ANKLE, 2] -= 0.3
-    # Lean forward in the pure front segment only. Back chain should still
-    # see the stacked trunk through the side and diagonal segment.
-    track.world[track.t < 3, lm.LEFT_SHOULDER, 2] -= 0.1
-    track.world[track.t < 3, lm.RIGHT_SHOULDER, 2] -= 0.1
+    track.image = project(track.world)
     scores = score_walk(track)
     assert scores.views_seen == ["front", "side", "diagonal"]
     assert scores.laws["straight_feet"].score is not None
@@ -53,18 +113,19 @@ def test_turn_scores_front_and_side_using_only_allowed_samples():
 
 def test_view_gate_precedes_step_gate_and_step_gate_precedes_visibility():
     track = synth_walk(n_steps=3)
-    track.world[:, [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]] = np.nan
+    hide(track, slice(None), HEELS_AND_TOES)
     scores = score_walk(track)
     assert scores.n_contacts == 3
-    assert scores.laws["heel_away"].reason == "no side/diagonal view"
+    assert scores.laws["heel_away"].reason == "no side view"
     assert scores.laws["straight_feet"].reason == "not enough steps"
     assert scores.laws["level_columns"].reason == "not enough steps"
 
 
 def test_step_laws_need_two_contacts_per_foot_in_allowed_views():
     track = synth_walk(n_steps=12, turn_to_yaw=90)
-    # Remove two right contacts, leaving four front contacts split 3 left/1 right.
-    track.world[:70, lm.RIGHT_ANKLE] = np.nan
+    # Remove a right contact, leaving four front contacts split 3 left/1 right.
+    # Only around it: a front step needs both ankles.
+    hide(track, slice(63, 74), [lm.RIGHT_ANKLE])
     scores = score_walk(track)
     assert scores.n_contacts == 10
     for name in ("straight_feet", "narrow_base", "knee_vs_foot", "knee_bow", "ankle_collapse"):
@@ -83,7 +144,8 @@ def test_time_gates_use_actual_variable_frame_intervals(duration, view_seen, fra
     steps = np.r_[np.tile([1.0, 6.0], 29), 6.0, 6.0]
     track.t[:] = np.r_[0.0, steps.cumsum()] * (duration / steps.sum()) + 8.0
     scores = score_walk(track)
-    assert scores.n_contacts == 4
+    if duration >= 0.999:  # shorter walks can't hold two steps of a foot 0.6 s apart
+        assert scores.n_contacts == 4
     assert scores.views_seen == (["front"] if view_seen else [])
     columns = scores.laws["level_columns"]
     assert columns.reason == (None if frame_scored else "not enough steps")
@@ -97,7 +159,7 @@ def test_empty_and_short_tracks(n_frames):
     assert scores.views_seen == []
     assert scores.overall is None
     assert scores.laws["straight_feet"].reason == (
-        "not enough steps" if n_frames else "no front/back/diagonal view"
+        "not enough steps" if n_frames else "no front view"
     )
 
 
@@ -105,6 +167,7 @@ def test_frame_law_duration_excludes_time_in_other_views():
     track = synth_walk(yaw_deg=0)
     side = synth_walk(yaw_deg=90)
     track.world[12:-12] = side.world[12:-12]
+    track.image[12:-12] = side.image[12:-12]
     scores = score_walk(track)
     assert scores.views_seen == ["front", "side"]
     assert scores.laws["level_columns"].reason == "not enough steps"
@@ -114,7 +177,7 @@ def test_frame_law_duration_excludes_time_in_other_views():
 @pytest.mark.parametrize(("yaw", "foot_law"), [(0, "straight_feet"), (90, "heel_away")])
 def test_feet_cut_off(yaw, foot_law):
     track = synth_walk(yaw_deg=yaw)
-    track.world[:, [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]] = np.nan
+    hide(track, slice(None), HEELS_AND_TOES)
     result = score_walk(track).laws[foot_law]
     assert result.reason == "feet not visible"
     assert result.measurement is None
@@ -123,11 +186,11 @@ def test_feet_cut_off(yaw, foot_law):
 
 def test_body_visibility_and_experimental_score_cannot_supply_third_law():
     track = synth_walk()
-    missing = [lm.LEFT_KNEE, lm.RIGHT_KNEE, lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER,
-               lm.LEFT_EAR, lm.RIGHT_EAR]
-    track.world[:, missing] = np.nan
+    hide(track, slice(None), [lm.LEFT_KNEE, lm.RIGHT_KNEE, lm.LEFT_EAR, lm.RIGHT_EAR])
+    # Only the 3D shoulders: the step timing needs the picture ones.
+    track.world[:, [lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER]] = np.nan
     scores = score_walk(track)
-    for name in ("knee_bow", "level_columns", "head_control"):
+    for name in ("knee_bow", "level_columns"):
         assert scores.laws[name].reason == "body not visible"
         assert scores.laws[name].measurement is None
         assert scores.laws[name].score is None
@@ -166,29 +229,26 @@ def test_ankle_collapse_score_is_not_counted():
 
 
 def test_overall_is_weighted():
-    track = synth_walk()  # straight leg: knee_vs_foot can't tell, knee_bow 50
-    track.world[:, [lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER, lm.LEFT_EAR, lm.RIGHT_EAR]] = np.nan
-    scores = score_walk(track)
-    assert scores.laws["knee_vs_foot"].reason == "knee direction unclear"
-    assert scores.overall_laws == ["straight_feet", "narrow_base", "knee_bow"]
-    assert scores.overall == pytest.approx((2 * 100 + 1 * 100 + 1 * 50) / 4)
+    scores = score_walk(synth_walk(valgus_deg=5))  # knee_bow alone scores badly
+    assert scores.overall_laws == ["straight_feet", "narrow_base", "knee_bow", "level_columns"]
+    feet, base, bow, columns = (scores.laws[name].score for name in scores.overall_laws)
+    assert bow < 5 < 99 < min(feet, base, columns)
+    assert scores.overall == pytest.approx((2 * feet + base + bow + columns) / 5)
 
 
 def test_two_laws_are_too_few_whatever_their_weights():
-    track = synth_walk()
-    track.world[:, [lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER, lm.LEFT_EAR, lm.RIGHT_EAR,
-                    lm.LEFT_KNEE, lm.RIGHT_KNEE]] = np.nan
+    track = synth_walk(yaw_deg=180)
+    hide(track, slice(None), [lm.LEFT_KNEE, lm.RIGHT_KNEE])
     scores = score_walk(track)
-    assert scores.overall_laws == ["straight_feet", "narrow_base"]
+    assert scores.overall_laws == ["narrow_base", "level_columns"]
     assert scores.overall is None
 
 
 def test_overall_excludes_experimental_and_covers_goata_extremes():
     good = score_walk(synth_walk(knee_forward=0.06, knee_out_deg=10, valgus_deg=-5, ankle_collapse=0.1))
     assert good.laws["ankle_collapse"].score == pytest.approx(0, abs=1)
-    assert good.overall_laws == [
-        "straight_feet", "narrow_base", "knee_vs_foot", "knee_bow", "level_columns", "head_control",
-    ]
+    assert good.laws["knee_vs_foot"].score == 100
+    assert good.overall_laws == ["straight_feet", "narrow_base", "knee_bow", "level_columns"]
     assert good.overall >= 90
     weights = {law.name: law.weight for law in LAWS}
     assert good.overall == pytest.approx(np.average(
@@ -202,7 +262,7 @@ def test_overall_excludes_experimental_and_covers_goata_extremes():
         "laws": {
             "straight_feet": "woata", "narrow_base": "woata", "knee_vs_foot": "cant_tell",
             "knee_bow": "woata", "level_columns": "woata", "back_chain": "cant_tell",
-            "heel_away": "cant_tell", "limb_cadence": "cant_tell", "head_control": "woata",
+            "heel_away": "cant_tell", "limb_cadence": "cant_tell", "head_control": "cant_tell",
             "ankle_collapse": "goata",
         },
         "overall": "woata",
@@ -256,4 +316,5 @@ def test_roundoff_stays_float32_for_float32_tracks():
     # Feet straight out and flat have no forward or up component to take an angle of.
     track = synth_walk(yaw_deg=65, toe_out_deg=90, contact_pitch_deg=0)
     track.world = track.world.astype(np.float32)
-    assert score_walk(track).laws["heel_away"].reason == "feet not visible"
+    # Read from the 3D points: the picture never sees that foot as a point.
+    assert contact_pitch_deg(ctx_for(track)) is None

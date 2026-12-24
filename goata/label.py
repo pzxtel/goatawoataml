@@ -15,7 +15,8 @@ from matplotlib.patches import FancyArrowPatch
 
 from goata import track as lm
 from goata.arrows import leg_arrows
-from goata.gait import body_frame, detect_events
+from goata.flat import step_events
+from goata.gait import body_frame
 from goata.laws import LAWS
 from goata.pose import read_frames
 from goata.record import WalkRecord, iter_metas, load_record, save_meta, video_for
@@ -285,7 +286,7 @@ def _draw_arrows(patches, world, points, forward, left, view):
 
 def _skeleton(fig, track, x, width, arrows: bool):
     body = body_frame(track)
-    events = detect_events(track, body)
+    events = step_events(track)
     ax = _panel(fig, [x, .23, width, .66])
     ax.set_aspect("equal", adjustable="box")
     aspect = ax.bbox.width / ax.bbox.height

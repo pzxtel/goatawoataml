@@ -1,10 +1,10 @@
 {
-  "rules_version": "3",
+  "rules_version": "4",
   "laws": {
     "straight_feet": {
       "measurement": null,
       "score": null,
-      "reason": "no front/back/diagonal view"
+      "reason": "no front view"
     },
     "narrow_base": {
       "measurement": null,
@@ -14,7 +14,7 @@
     "knee_vs_foot": {
       "measurement": null,
       "score": null,
-      "reason": "no front/back view"
+      "reason": "no front view"
     },
     "knee_bow": {
       "measurement": null,
@@ -32,7 +32,7 @@
       "reason": null
     },
     "heel_away": {
-      "measurement": 5.000000000000003,
+      "measurement": 5.0000000000000036,
       "score": 99.99999999999997,
       "reason": null
     },
@@ -49,7 +49,7 @@
     "ankle_collapse": {
       "measurement": null,
       "score": null,
-      "reason": "no front/back view"
+      "reason": "no front view"
     }
   },
   "overall": 100.0,

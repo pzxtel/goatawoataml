@@ -37,7 +37,7 @@ def test_readout_lines():
     assert len(lines) == 12
     assert lines[0] == "Walk 3f2a1b9c · 9 steps · views: front, diagonal"
     assert lines[1] == "  Straight feet          34"
-    assert lines[6] == "  Back chain / stack      —   can't tell (no side/diagonal view)"
+    assert lines[6] == "  Back chain / stack      —   can't tell (no side view)"
     assert lines[-2] == "  Ankle collapse (exp)    0"
     assert lines[-1] == "  Overall                68   (from 5 laws)"
 
@@ -340,12 +340,12 @@ def test_cli_rescore_accepts_an_empty_folder(tmp_path, capsys):
 
 
 def test_cli_rescore_stops_on_newer_walks(tmp_path, capsys):
-    make_old(tmp_path, save_walk(tmp_path).id, rules_version="4")
+    make_old(tmp_path, save_walk(tmp_path).id, rules_version="5")
 
     assert main(["rescore", str(tmp_path)]) == 1
     result = capsys.readouterr()
     assert result.out == ""
-    assert result.err == "1 walk was scored with newer rules than this tool (3). Update the tool.\n"
+    assert result.err == "1 walk was scored with newer rules than this tool (4). Update the tool.\n"
 
 
 def test_cli_train_stops_on_old_walks_before_training_or_writing(tmp_path, capsys, monkeypatch):

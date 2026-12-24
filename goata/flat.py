@@ -4,8 +4,9 @@ from dataclasses import replace
 
 import numpy as np
 
-from goata.gait import BodyFrame
+from goata.gait import BodyFrame, GaitEvents, body_frame, detect_events
 from goata.track import LEFT_HIP, LEFT_SHOULDER, RIGHT_HIP, RIGHT_SHOULDER, Track
+from goata.views import classify_views
 
 TRUNK_M = 0.5  # mid-hip to mid-shoulder, keeping units close to metres
 
@@ -35,3 +36,9 @@ def flatten(track: Track, body: BodyFrame, views: np.ndarray) -> tuple[Track, Bo
     forward[:, 0] = ahead
     left[views == ""] = forward[views == ""] = np.nan
     return replace(track, world=world), BodyFrame(forward=forward, left=left)
+
+
+def step_events(track: Track) -> GaitEvents:
+    """The walk's steps, as scoring finds them."""
+    body = body_frame(track)
+    return detect_events(*flatten(track, body, classify_views(body)))

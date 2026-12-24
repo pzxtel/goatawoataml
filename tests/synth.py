@@ -5,7 +5,8 @@ from dataclasses import replace
 import numpy as np
 
 from goata import track as lm
-from goata.gait import body_frame, detect_events
+from goata.flat import step_events
+from goata.gait import body_frame
 from goata.measures import MeasureContext
 from goata.track import Track
 
@@ -13,8 +14,24 @@ from goata.track import Track
 def ctx_for(track: Track) -> MeasureContext:
     """Allow all frames and detected contacts, independent of camera view."""
     body = body_frame(track)
-    events = detect_events(track, body)
+    events = step_events(track)
     return MeasureContext(track, body, events, np.ones(len(track), bool), events.contacts.copy())
+
+
+def hide(track: Track, frames, joints) -> None:
+    """Lose joints from the 3D and the picture points together, as clean does."""
+    rows = np.arange(len(track))[frames]
+    for points in (track.world, track.image):
+        points[np.ix_(rows, joints)] = np.nan
+
+
+def project(world: np.ndarray, aspect=1.0, roll=0.0) -> np.ndarray:
+    """Picture points of a camera 4 m away, rolled by `roll` radians."""
+    u = world[:, :, :2] / (4.0 + world[:, :, 2:])
+    return 0.5 + np.stack((
+        (u[..., 0] * np.cos(roll) + u[..., 1] * np.sin(roll)) / aspect,
+        u[..., 1] * np.cos(roll) - u[..., 0] * np.sin(roll),
+    ), axis=-1)
 
 
 def synth_raw(case: str) -> Track:
@@ -28,12 +45,15 @@ def synth_raw(case: str) -> Track:
         # Turning, or the view gate would hide the frame-rate reason on some laws.
         "low_fps": {"n_steps": 16, "fps": 12, "turn_to_yaw": 90},
     }[case]
-    track = synth_walk(**walk)
+    if case == "short_gap":
+        walk["roll_deg"] = 5  # and a tilt that wobbles, below
+    track = synth_walk(**walk, aspect=16 / 9)
     rng = np.random.default_rng(0)
     t = track.t
     world, image, visibility = (
         a.astype(np.float32) for a in (track.world, track.image, track.visibility)
     )
+    roll = None
 
     def lose_hips(frames):
         for points in (world, image, visibility):
@@ -55,6 +75,8 @@ def synth_raw(case: str) -> Track:
         add_noise()
         t = np.sort(t + rng.uniform(-0.2, 0.2, len(t)) / 30)
         lose_hips(np.arange(60, 67))  # about 0.233 s, just under the 0.25 s bridge limit
+        roll = (track.roll + np.radians(rng.uniform(-0.5, 0.5, len(t)))).astype(np.float32)
+        roll[60:67] = np.nan
     elif case == "long_gap":
         # A 1.9 s head (dropped), a 0.5 s gap, then 8 frames: just too long to bridge.
         lose_hips(np.r_[58:73, 150:158])
@@ -73,10 +95,9 @@ def synth_raw(case: str) -> Track:
         visibility[:, feet + [lm.LEFT_KNEE, lm.RIGHT_KNEE]] = 0.3
         # A split leaves a first piece with too few steps.
         lose_hips(np.arange(66, 81))
-    return replace(
-        track, t=t, world=world, image=image, visibility=visibility,
-        roll=np.zeros(len(t), np.float32),
-    )
+    if roll is None:
+        roll = np.zeros(len(t), np.float32)
+    return replace(track, t=t, world=world, image=image, visibility=visibility, roll=roll)
 
 
 def synth_walk(
@@ -184,10 +205,6 @@ def synth_walk(
     left = np.column_stack((np.cos(yaw), np.zeros_like(yaw), np.sin(yaw)))
     basis = np.stack((forward, left, np.broadcast_to(lm.UP, forward.shape)), axis=1)
     world = body @ basis
-    u = world[:, :, :2] / (4.0 + world[:, :, 2:])
     r = np.radians(roll_deg)
-    image = 0.5 + np.stack((
-        (u[..., 0] * np.cos(r) + u[..., 1] * np.sin(r)) / aspect,
-        u[..., 1] * np.cos(r) - u[..., 0] * np.sin(r),
-    ), axis=-1)
+    image = project(world, aspect, r)
     return Track(t, world, image, np.ones((len(t), lm.N_LANDMARKS)), aspect, np.full(len(t), r))

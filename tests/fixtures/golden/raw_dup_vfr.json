@@ -1,16 +1,16 @@
 {
-  "rules_version": "3",
+  "rules_version": "4",
   "pieces": [
     {
       "start": 0,
       "stop": 125,
       "contacts": [
         [
-          18,
+          19,
           "left"
         ],
         [
-          31,
+          30,
           "right"
         ],
         [
@@ -18,11 +18,11 @@
           "left"
         ],
         [
-          57,
+          55,
           "right"
         ],
         [
-          68,
+          71,
           "left"
         ],
         [
@@ -30,7 +30,7 @@
           "right"
         ],
         [
-          94,
+          93,
           "left"
         ],
         [
@@ -40,11 +40,11 @@
       ],
       "toe_offs": [
         [
-          18,
+          19,
           "right"
         ],
         [
-          31,
+          30,
           "left"
         ],
         [
@@ -52,11 +52,11 @@
           "right"
         ],
         [
-          57,
+          55,
           "left"
         ],
         [
-          68,
+          71,
           "right"
         ],
         [
@@ -64,7 +64,7 @@
           "left"
         ],
         [
-          94,
+          93,
           "right"
         ],
         [
@@ -74,12 +74,12 @@
       ],
       "laws": {
         "straight_feet": {
-          "measurement": -0.08797241175027526,
+          "measurement": 0.050781530835545693,
           "score": 100.0,
           "reason": null
         },
         "narrow_base": {
-          "measurement": 0.4715016546688831,
+          "measurement": 0.4608523325385705,
           "score": 100.0,
           "reason": null
         },
@@ -89,8 +89,8 @@
           "reason": "knee direction unclear"
         },
         "knee_bow": {
-          "measurement": 0.04163422657645772,
-          "score": 49.58365773423542,
+          "measurement": -0.03338179796477727,
+          "score": 50.333817979647776,
           "reason": null
         },
         "level_columns": {
@@ -101,12 +101,12 @@
         "back_chain": {
           "measurement": null,
           "score": null,
-          "reason": "no side/diagonal view"
+          "reason": "no side view"
         },
         "heel_away": {
           "measurement": null,
           "score": null,
-          "reason": "no side/diagonal view"
+          "reason": "no side view"
         },
         "limb_cadence": {
           "measurement": null,
@@ -114,17 +114,17 @@
           "reason": "no side/diagonal view"
         },
         "head_control": {
-          "measurement": 0.0021975522918356704,
-          "score": 100.0,
-          "reason": null
+          "measurement": null,
+          "score": null,
+          "reason": "no side view"
         },
         "ankle_collapse": {
-          "measurement": -0.008225036932403935,
-          "score": 100.0,
+          "measurement": 0.0013610294692644898,
+          "score": 98.63897053073552,
           "reason": null
         }
       },
-      "overall": 91.59727628903924
+      "overall": 90.06676359592956
     }
   ]
 }

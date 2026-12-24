@@ -262,7 +262,7 @@ def test_trusted_video_replays_with_track_and_pauses(tmp_path, monkeypatch):
     assert main(["label", str(dataset), "--private", str(private)]) == 0
 
 
-@pytest.mark.parametrize(("version", "error"), [("2", "older rules"), ("4", "newer rules")])
+@pytest.mark.parametrize(("version", "error"), [("2", "older rules"), ("5", "newer rules")])
 def test_label_cli_stops_on_outdated_walks_before_opening(tmp_path, monkeypatch, capsys, version, error):
     dataset, private = tmp_path / "walks", tmp_path / "private"
     make_old(dataset, save_walk(dataset, "trusted", "p01").id, rules_version=version)

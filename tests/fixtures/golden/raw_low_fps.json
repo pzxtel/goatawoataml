@@ -1,5 +1,5 @@
 {
-  "rules_version": "3",
+  "rules_version": "4",
   "pieces": [
     {
       "start": 0,
@@ -32,10 +32,6 @@
         [
           45,
           "left"
-        ],
-        [
-          51,
-          "right"
         ],
         [
           57,
@@ -98,10 +94,6 @@
         [
           45,
           "right"
-        ],
-        [
-          51,
-          "left"
         ],
         [
           57,

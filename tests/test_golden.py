@@ -10,15 +10,15 @@ import pytest
 
 from goata import laws
 from goata import track as lm
-from goata.gait import body_frame, detect_events
+from goata.flat import step_events
 from goata.laws import RULES_VERSION, score_walk
 from goata.pose import clean
 from goata.track import Track
 from tests import make_golden
-from tests.synth import synth_walk
+from tests.synth import hide, synth_walk
 
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
-REQUIRED_CASES = {"goata_front", "woata_front", "goata_side", "turning"}
+REQUIRED_CASES = {"goata_front", "woata_front", "goata_side", "turning", "rolled_back"}
 REQUIRED_RAW = {"raw_noisy", "raw_short_gap", "raw_long_gap", "raw_dup_vfr", "raw_low_fps", "raw_hidden_feet"}
 
 
@@ -43,7 +43,7 @@ def load_track(name):
     path = GOLDEN_DIR / f"{name}.npz"
     assert path.is_file(), f"missing golden fixture: {path.name}"
     with np.load(path, allow_pickle=False) as arrays:
-        assert set(arrays.files) == {"t", "world", "image", "visibility"}
+        assert set(arrays.files) == {"t", "world", "image", "visibility", "aspect", "roll"}
         track = Track.from_arrays(arrays)
     assert track.t.dtype == np.float64
     return track
@@ -63,7 +63,7 @@ def assert_scores(track, expected):
 def assert_events(track, expected):
     # Detect in float64, as score_walk does.
     track = replace(track, world=track.world.astype(float))
-    events = detect_events(track, body_frame(track))
+    events = step_events(track)
     for key in ("contacts", "toe_offs"):
         assert [[c.frame, c.foot] for c in getattr(events, key)] == expected[key], key
 
@@ -106,7 +106,8 @@ def test_raw_cases_clean_and_score(case):
     times = np.unique(raw.t)
     for k, (piece, listed) in enumerate(zip(pieces, expected["pieces"])):
         stored = load_track(f"{case}_piece{k}")
-        for field in ("t", "world", "image", "visibility"):
+        assert piece.aspect == stored.aspect
+        for field in ("t", "world", "image", "visibility", "roll"):
             a, b = getattr(piece, field), getattr(stored, field)
             assert a.dtype == b.dtype, field
             assert np.array_equal(a, b, equal_nan=True), field
@@ -118,9 +119,9 @@ def test_raw_cases_clean_and_score(case):
 def test_missing_reasons_match_scoring(monkeypatch):
     track = synth_walk(n_steps=16, turn_to_yaw=90)
     # Keep the steps of the whole walk, then leave only the hips for the body axes.
-    events = detect_events(track, body_frame(track))
+    events = step_events(track)
     monkeypatch.setattr(laws, "detect_events", lambda *_: events)
-    track.world[:, np.delete(np.arange(33), [lm.LEFT_HIP, lm.RIGHT_HIP])] = np.nan
+    hide(track, slice(None), np.delete(np.arange(33), [lm.LEFT_HIP, lm.RIGHT_HIP]))
     scores = laws.score_walk(track)
     for law in load_json("laws")["laws"]:
         assert scores.laws[law["name"]].reason == law["missing_reason"], law["name"]

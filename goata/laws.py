@@ -7,11 +7,12 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from goata import measures
+from goata.flat import flatten
 from goata.gait import body_frame, detect_events
 from goata.track import Track
 from goata.views import VIEWS, classify_views
 
-RULES_VERSION = "3"
+RULES_VERSION = "4"
 
 MIN_FPS = 15
 MIN_CONTACTS = 4
@@ -39,47 +40,49 @@ class Law:
     missing_reason: str = "body not visible"
     weight: float = 1.0
     two_sided: bool = False  # score the measurement's size, whichever its sign
+    flat: bool = False  # measured from the flat picture, not the 3D points
 
 
 LAWS: tuple[Law, ...] = (
     Law("straight_feet", "Straight feet", measures.toe_out_deg, 7, 20,
-        ("front", "back", "diagonal"), True, False, "deg",
+        ("front",), True, False, "deg",
         "Starting guess: 7° allows modest natural toe-out and 20° marks pronounced toe-out.",
         missing_reason="feet not visible", weight=2),
     Law("narrow_base", "Narrow base", measures.step_width_ratio, 0.5, 1.2,
         ("front", "back"), True, False, "ratio",
         "Starting guess: half a hip width approximates a fist and 1.2 hip widths marks a wide stance.",
-        missing_reason="feet not visible"),
-    Law("knee_vs_foot", "Knee vs foot", measures.knee_vs_foot_deg, 10, -10,
-        ("front", "back"), True, False, "deg",
+        missing_reason="feet not visible", flat=True),
+    Law("knee_vs_foot", "Knee vs foot (exp)", measures.knee_vs_foot_deg, 10, -10,
+        ("front",), True, True, "deg",
         "Starting guess: 10° outside the foot is under half the 22.5° bow one GOATA video gives, "
         "because the reading is rough and walking loads less than running.",
         missing_reason="knee direction unclear", weight=0.5),
     Law("knee_bow", "Knee bow", measures.knee_valgus_deg, -5, 5,
         ("front", "back"), True, False, "deg",
         "Starting guess: 5° bowed out scores full and 5° caved in scores zero, "
-        "so a straight leg gets half; healthy adults vary by about 3°."),
+        "so a straight leg gets half; healthy adults vary by about 3°.",
+        flat=True),
     Law("level_columns", "Level columns", measures.column_tilt_deg, 3, 8,
         ("front", "back"), False, False, "deg",
         "Starting guess: 3° allows a small tilt and 8° marks a clear departure from level."),
     Law("back_chain", "Back chain / stack", measures.stack_departure_deg, 0, 5,
-        ("side", "diagonal"), True, False, "deg",
+        ("side",), True, False, "deg",
         "Starting guess: trunk 0° to 8° and thigh -2° to 10° count as stacked, set from coaching cues "
         "and normal walking studies, and 5° outside either range scores zero.",
-        weight=2, two_sided=True),
+        weight=2, two_sided=True, flat=True),
     Law("heel_away", "Heel away", measures.contact_pitch_deg, 5, 20,
-        ("side", "diagonal"), True, False, "deg",
+        ("side",), True, False, "deg",
         "Starting guess: 5° is close to flat at contact and 20° marks a steep heel strike.",
-        missing_reason="feet not visible"),
+        missing_reason="feet not visible", flat=True),
     Law("limb_cadence", "Limb cadence", measures.limb_sync_corr, 0.6, 0.0,
         ("side", "diagonal"), False, False, "correlation",
         "Starting guess: 0.6 indicates substantial opposite-limb synchrony and 0 indicates no correlation.",
         weight=0.5),
-    Law("head_control", "Head control", measures.head_wobble_ratio, 0.01, 0.03,
-        VIEWS, False, False, "ratio",
+    Law("head_control", "Head control (exp)", measures.head_wobble_ratio, 0.01, 0.03,
+        ("side",), False, True, "ratio",
         "Starting guess: 1% of body height allows small wobble and 3% marks conspicuous motion."),
     Law("ankle_collapse", "Ankle collapse (exp)", measures.ankle_collapse_ratio, 0.0, 0.10,
-        ("front", "back"), True, True, "ratio",
+        ("front",), True, True, "ratio",
         "Starting guess: no inward movement under load is ideal and 10% of foot length, "
         "2.5 cm on a 25 cm foot, marks a collapse.",
         missing_reason="feet not visible"),
@@ -117,8 +120,9 @@ def score_walk(track: Track) -> WalkScores:
         visibility=track.visibility.astype(np.float64),
     )
     body = body_frame(track)
-    events = detect_events(track, body)
     views = classify_views(body)
+    flat_track, flat_body = flatten(track, body, views)
+    events = detect_events(flat_track, flat_body)
     n_contacts = len(events.contacts)
 
     # Each frame represents the interval until the next timestamp. The
@@ -138,7 +142,9 @@ def score_walk(track: Track) -> WalkScores:
         frames = np.isin(views, law.views)
         measurement = None
         score = None
-        if not frames.any():
+        if not 0 < track.aspect < np.inf:
+            reason = "picture shape not saved"
+        elif not frames.any():
             reason = "no " + "/".join(law.views) + " view"
         elif round(track.fps, 9) < MIN_FPS:  # rounded as in gait._frames; NaN passes
             reason = "frame rate too low"
@@ -154,7 +160,8 @@ def score_walk(track: Track) -> WalkScores:
             if not enough:
                 reason = "not enough steps"
             else:
-                ctx = measures.MeasureContext(track, body, events, frames, contacts)
+                points, axes = (flat_track, flat_body) if law.flat else (track, body)
+                ctx = measures.MeasureContext(points, axes, events, frames, contacts)
                 measurement = law.measure(ctx)
                 if measurement is None:
                     reason = law.missing_reason

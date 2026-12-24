@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from goata import laws
-from goata.gait import body_frame, detect_events
+from goata.flat import step_events
 from goata.pose import clean
 from goata.views import VIEWS
 from tests.synth import synth_raw, synth_walk
@@ -39,6 +39,7 @@ def law_table():
                 "missing_reason": law.missing_reason,
                 "weight": law.weight,
                 "two_sided": law.two_sided,
+                "flat": law.flat,
             }
             for law in laws.LAWS
         ],
@@ -63,7 +64,7 @@ def expected_scores(track):
 def expected_events(track):
     # Detect in float64, as score_walk does.
     track = replace(track, world=track.world.astype(float))
-    events = detect_events(track, body_frame(track))
+    events = step_events(track)
     return {
         key: [[c.frame, c.foot] for c in getattr(events, key)]
         for key in ("contacts", "toe_offs")
@@ -77,13 +78,7 @@ def write_json(name, data):
 
 def write_track(name, track):
     # Uncompressed, because the Swift reader has no zlib.
-    np.savez(
-        GOLDEN_DIR / f"{name}.npz",
-        t=track.t,
-        world=track.world,
-        image=track.image,
-        visibility=track.visibility,
-    )
+    np.savez(GOLDEN_DIR / f"{name}.npz", **track.to_arrays())
 
 
 def main():
@@ -97,6 +92,9 @@ def main():
         "turning": synth_walk(
             n_steps=16, yaw_deg=0, turn_to_yaw=90, trunk_lean_deg=-2, knee_forward=0.06,
             knee_out_deg=5, ankle_collapse=0.03,
+        ),
+        "rolled_back": synth_walk(
+            yaw_deg=180, knee_forward=0.06, valgus_deg=3, aspect=9 / 16, roll_deg=8,
         ),
     }
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)

@@ -75,8 +75,8 @@
           "reason": "no front/back view"
         },
         "back_chain": {
-          "measurement": -0.04479010649494386,
-          "score": 99.10419787010113,
+          "measurement": 0.0,
+          "score": 100.0,
           "reason": null
         },
         "heel_away": {
@@ -100,7 +100,7 @@
           "reason": "no front/back view"
         }
       },
-      "overall": 99.60186572004494
+      "overall": 100.0
     },
     {
       "start": 158,
@@ -184,8 +184,8 @@
           "reason": "no front/back view"
         },
         "back_chain": {
-          "measurement": -0.037325088745786696,
-          "score": 99.25349822508427,
+          "measurement": 0.0,
+          "score": 100.0,
           "reason": null
         },
         "heel_away": {
@@ -209,7 +209,7 @@
           "reason": "no front/back view"
         }
       },
-      "overall": 99.66822143337079
+      "overall": 100.0
     }
   ]
 }

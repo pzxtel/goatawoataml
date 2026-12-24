@@ -253,6 +253,17 @@ def knee_vs_foot_deg(ctx: MeasureContext) -> float | None:
     return _feet_mean(ctx, step)
 
 
+def _fitted(values: np.ndarray, dt: np.ndarray) -> float | None:
+    """The value at dt = 0 of the least-squares line through the readable samples."""
+    valid = np.isfinite(values)
+    if not _enough(valid) or np.count_nonzero(valid) < 2:  # one point has no slope
+        return None
+    values, dt = values[valid], dt[valid]
+    centred = dt - dt.mean()
+    slope = np.sum(centred * values) / np.sum(centred**2)
+    return float(values.mean() - slope * dt.mean())
+
+
 def stack_departure_deg(ctx: MeasureContext) -> float | None:
     """How far trunk or thigh leaves its range as the body passes over the foot."""
     events = GaitEvents(_contacts(ctx), ctx.events.toe_offs)
@@ -264,13 +275,18 @@ def stack_departure_deg(ctx: MeasureContext) -> float | None:
             ahead = _dot(ankle - (hip_l + hip_r) / 2, ctx.body.forward[frames])
             # Both sides must be seen in view, so a gap over the passing moment finds nothing.
             ahead[~ctx.frames[frames]] = np.nan
-            passed = np.flatnonzero((ahead[:-1] > _roundoff()) & (ahead[1:] <= _roundoff())) + 1
+            passed = np.flatnonzero((ahead[:-1] > _roundoff()) & (ahead[1:] <= _roundoff()))
             if not passed.size:
                 steps.append(np.nan)
                 continue
-            t = ctx.track.t[frames[passed[0]]]
-            tolerance = 4 * np.spacing(max(1.0, abs(t)))
-            near = np.flatnonzero((np.abs(ctx.track.t - t) <= 0.05 + tolerance) & ctx.frames)
+            i = passed[0]
+            pair = frames[i : i + 2]
+            before, after = ctx.track.t[pair]
+            moment = before + ahead[i] / (ahead[i] - ahead[i + 1]) * (after - before)
+            tolerance = 4 * np.spacing(max(1.0, abs(moment)))
+            close = (np.abs(ctx.track.t - moment) <= 0.05 + tolerance) & ctx.frames
+            # At low frame rates the pair itself can be further than that.
+            near = np.union1d(np.flatnonzero(close), pair)
             sl, sr, hl, hr, hip, knee = _points(
                 ctx, near, lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER, lm.LEFT_HIP, lm.RIGHT_HIP,
                 foot.hip, foot.knee,
@@ -281,7 +297,7 @@ def stack_departure_deg(ctx: MeasureContext) -> float | None:
                 ((sl + sr - hl - hr) / 2, UP, TRUNK_RANGE_DEG), (knee - hip, -UP, THIGH_RANGE_DEG)
             ):
                 angles = _angle(_dot(segment, ctx.body.forward[near]), segment @ vertical)
-                angle = _mean(angles)
+                angle = _fitted(angles, ctx.track.t[near] - moment)
                 departures.append(np.nan if angle is None else angle - min(max(angle, low), high))
             # max() alone would let a missing part pass unnoticed.
             steps.append(np.nan if np.isnan(departures).any() else max(departures, key=abs))

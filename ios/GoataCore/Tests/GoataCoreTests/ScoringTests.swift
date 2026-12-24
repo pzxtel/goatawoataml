@@ -327,6 +327,34 @@ final class ScoringTests: XCTestCase {
         XCTAssertNil(try stack(gaps))
     }
 
+    /// At 15 fps only the two frames around the passing moment are used, and one can't give a line.
+    func testBackChainNeedsTwoReadableFramesToFitALine() throws {
+        let side = try golden("goata_side")
+        let kept = Array(stride(from: 0, to: side.count, by: 2))
+        let walk = Track(
+            t: kept.map { side.t[$0] }, world: kept.map { side.world[$0] },
+            image: kept.map { side.image[$0] }, visibility: kept.map { side.visibility[$0] })
+        let body = bodyFrame(walk)
+        let events = detectEvents(walk, body)
+        XCTAssertNotNil(try measure("back_chain", walk, events))
+        for offset in [-1, 0] {
+            var hidden = walk
+            for (ankle, knee) in [
+                (Landmark.leftAnkle, Landmark.leftKnee), (Landmark.rightAnkle, Landmark.rightKnee),
+            ] {
+                let ahead = walk.t.indices.map { f in
+                    let p = walk.world[f]
+                    let midHip = (p[Landmark.leftHip] + p[Landmark.rightHip]) / 2
+                    return ((p[ankle] - midHip) * body.forward[f]).sum()
+                }
+                for i in ahead.indices.dropFirst() where ahead[i - 1] > 1e-6 && ahead[i] <= 1e-6 {
+                    hidden.world[i + offset][knee] = missing
+                }
+            }
+            XCTAssertNil(try measure("back_chain", hidden, events), "\(offset)")
+        }
+    }
+
     func testKneeVsFootNeedsBothFeet() throws {
         var track = try golden("goata_front")
         for f in track.t.indices { track.world[f][Landmark.leftKnee] = missing }

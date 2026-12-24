@@ -180,9 +180,12 @@ They're related, so a badly caving knee lowers both.
 
 ### Reworked law: Back chain / stack (`back_chain`, was `tail_back`)
 
-- **When:** the moment the body passes over the foot. In each stance, that's the first frame where
-  the ankle is no longer ahead of mid-hip. Average the frames within 0.05 s either side. If tracking
-  was lost at that moment, the step isn't readable.
+- **When:** the moment the body passes over the foot. In each stance, find the first pair of frames
+  where the ankle goes from ahead of mid-hip to no longer ahead, and estimate the moment between them
+  by straight-line interpolation. Fit a straight line to each angle over those two frames and any
+  others within 0.05 s of the moment, and read it at the moment, so the score doesn't depend on the
+  frame rate. At least half those frames, and at least 2, must be readable. If tracking was lost at
+  that moment, the step isn't readable.
 - **Trunk:** mid-hip to mid-shoulder against vertical, forward positive. Allowed: **0° to 8°**.
 - **Thigh:** knee ahead of the same side's hip, as an angle from vertical. Allowed: **-2° to 10°**.
   A normal mid-stance bend puts the knee slightly ahead of the hip.
@@ -279,8 +282,7 @@ detector.
   results: knee 10° outside scores 100, level 50, 10° inside 0; a straight leg is "can't tell"; a
   knee that turns in only after loading changes nothing.
 - Bow: 5° out, straight and 5° in score 100, 50 and 0.
-- Stack: upright and 5° forward score 100; 3° back scores 40 (a dead straight
-  leg may lose a point); a stoop, a crouch and hips pushed
+- Stack: upright and 5° forward score 100; 3° back scores 40; a stoop, a crouch and hips pushed
   forward lose points.
 - An ankle that is off by a constant amount scores 100; one that moves in 0.05 under load scores 50.
 - The golden walks cover all four laws with real scores, not only "can't tell", in both languages.

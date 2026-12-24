@@ -289,27 +289,31 @@ def test_loading_ends_at_the_same_foots_toe_off():
     assert [law(ctx) for law in laws] == pytest.approx(expected, abs=1e-6)
 
 
-@pytest.mark.parametrize(("lean", "knee", "expected"), [
-    (0, 0.06, 0), (5, 0.06, 0), (8, 0.06, 0), (-3, 0.06, -3), (11, 0.06, 3),
-    (5, 0.12, 3.35), (5, -0.05, -5.92),
+# The thighs outside their range get 0.2: the fitted line cuts a little off the thigh angle's curve.
+@pytest.mark.parametrize("fps", [15, 18, 24, 30, 60])
+@pytest.mark.parametrize(("lean", "knee", "expected", "within"), [
+    (0, 0.06, 0, 0.02), (5, 0.06, 0, 0.02), (8, 0.06, 0, 0.02), (-3, 0.06, -3, 0.02),
+    (11, 0.06, 3, 0.02), (5, 0.0, 0, 0.02), (5, 0.12, 5.0, 0.2), (5, -0.05, -4.2, 0.2),
 ])
-def test_stack(lean, knee, expected):
-    ctx = ctx_for(synth_walk(yaw_deg=90, trunk_lean_deg=lean, knee_forward=knee))
-    assert stack_departure_deg(ctx) == pytest.approx(expected, abs=0.02)
+def test_stack(lean, knee, expected, within, fps):
+    ctx = ctx_for(synth_walk(yaw_deg=90, trunk_lean_deg=lean, knee_forward=knee, fps=fps))
+    assert stack_departure_deg(ctx) == pytest.approx(expected, abs=within)
 
 
-# Only the trunk cases: a thigh outside its range depends on where a frame falls at the passing.
-@pytest.mark.parametrize("fps", [15, 60])
-@pytest.mark.parametrize(("lean", "expected"), [(0, 0), (5, 0), (8, 0), (-3, -3), (11, 3)])
-def test_stack_at_other_frame_rates(lean, expected, fps):
-    ctx = ctx_for(synth_walk(yaw_deg=90, trunk_lean_deg=lean, knee_forward=0.06, fps=fps))
-    assert stack_departure_deg(ctx) == pytest.approx(expected, abs=0.02)
+@pytest.mark.parametrize("side", [-1, 0])
+def test_stack_needs_two_readable_frames_to_fit_a_line(side):
+    """At 15 fps only the two frames around the passing moment are used."""
+    ctx = ctx_for(synth_walk(yaw_deg=90, knee_forward=0.06, fps=15))
+    for ankle, knee in ((lm.LEFT_ANKLE, lm.LEFT_KNEE), (lm.RIGHT_ANKLE, lm.RIGHT_KNEE)):
+        ctx.track.world[passing_frames(ctx, ankle) + side, knee] = np.nan
+    assert stack_departure_deg(ctx) is None
 
 
 def test_stack_keeps_opposite_faults():
     ctx = ctx_for(synth_walk(yaw_deg=90, trunk_lean_deg=-3, knee_forward=0.06))
     stooped = synth_walk(yaw_deg=90, trunk_lean_deg=11, knee_forward=0.06)
-    half = len(stooped) // 2
+    # Between the fourth and fifth passing moments, clear of the frames either one reads.
+    half = ctx.contacts[4].frame
     ctx.track.world[half:] = stooped.world[half:]
     assert abs(stack_departure_deg(ctx)) == pytest.approx(3, abs=0.02)
 

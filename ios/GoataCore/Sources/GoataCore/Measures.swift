@@ -289,6 +289,17 @@ private func kneeVsFootDeg(_ ctx: MeasureContext) -> Double? {
     }
 }
 
+/// The value at `dt` = 0 of the least-squares line through the readable samples.
+private func fitted(_ values: [Double], _ dt: [Double]) -> Double? {
+    // One point has no slope.
+    guard let signals = usable(values, dt), signals[0].count >= 2 else { return nil }
+    let (a, times) = (signals[0], signals[1])
+    let middle = mean(times)
+    let centred = times.map { $0 - middle }
+    let slope = zip(centred, a).map(*).reduce(0, +) / centred.map { $0 * $0 }.reduce(0, +)
+    return mean(a) - slope * middle
+}
+
 /// How far trunk or thigh leaves its range as the body passes over the foot.
 private func stackDepartureDeg(_ ctx: MeasureContext) -> Double? {
     let t = ctx.track.t
@@ -306,9 +317,14 @@ private func stackDepartureDeg(_ ctx: MeasureContext) -> Double? {
                 guard let passed = ahead.indices.dropFirst().first(where: {
                     ahead[$0 - 1] > roundoff && ahead[$0] <= roundoff
                 }) else { return .nan }
-                let passing = t[stance.lowerBound + passed]
+                let after = stance.lowerBound + passed
+                let before = after - 1
+                let moment = t[before]
+                    + ahead[passed - 1] / (ahead[passed - 1] - ahead[passed]) * (t[after] - t[before])
+                // At low frame rates the pair itself can be further than 0.05 s away.
                 let near = t.indices.filter {
-                    abs(t[$0] - passing) <= 0.05 + timeTolerance(passing) && ctx.frames[$0]
+                    $0 == before || $0 == after
+                        || (abs(t[$0] - moment) <= 0.05 + timeTolerance(moment) && ctx.frames[$0])
                 }
                 func departure(
                     _ vertical: SIMD3<Double>, _ range: (low: Double, high: Double),
@@ -318,7 +334,7 @@ private func stackDepartureDeg(_ ctx: MeasureContext) -> Double? {
                         let s = segment(f)
                         return angle(dot(s, ctx.body.forward[f]), dot(s, vertical))
                     }
-                    guard let a = usableMean(angles) else { return .nan }
+                    guard let a = fitted(angles, near.map { t[$0] - moment }) else { return .nan }
                     return a - min(max(a, range.low), range.high)
                 }
                 // The trunk is measured from straight up, the thigh from straight down.

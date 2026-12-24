@@ -1,0 +1,88 @@
+name: ios
+
+on:
+  push:
+    branches: [master, 2026-12-18-gait-analyzer-stage2, 2026-12-23-coaching-rules]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *" # monthly: catches a retired runner image or Xcode early
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4-noble # setup-swift v2.4.0 stops at Swift 6.3
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: swift test
+        working-directory: ios/GoataCore
+
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2 # MediaPipe loads them
+      - run: uv run --locked pytest
+
+  app:
+    needs: core
+    runs-on: macos-26-intel # GitHub had no arm64 Macs available (2026-12)
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Install XcodeGen # Homebrew has no Intel build and compiles it for 8 minutes
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --remote-name \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c
+          unzip -q xcodegen.zip
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Download the pose model
+        run: |
+          model=App/Resources/pose_landmarker_full.task
+          curl --fail --silent --show-error --location --retry 3 --create-dirs --output "$model" \
+            https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
+          # A new model can move the landmarks, so taking one is a deliberate change.
+          echo "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad  $model" | shasum -a 256 -c
+      - run: xcodegen
+      - name: Build without signing
+        run: |
+          xcodebuild archive -project GoataWoataML.xcodeproj -scheme GoataWoataML \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath build/GoataWoataML.xcarchive CODE_SIGNING_ALLOWED=NO
+      - name: Check that the app blocks MediaPipe's usage statistics
+        run: |
+          plist=build/GoataWoataML.xcarchive/Products/Applications/GoataWoataML.app/Info.plist
+          plutil -convert xml1 -o build/blocked.plist "$plist"
+          plutil -remove NSAppTransportSecurity -o build/open.plist build/blocked.plist
+          for expected in open blocked; do
+            swiftc ats-check.swift -o "build/ats-$expected" -Xlinker -sectcreate \
+              -Xlinker __TEXT -Xlinker __info_plist -Xlinker "build/$expected.plist"
+            echo "expected: $expected"
+            "build/ats-$expected" "$expected"
+          done
+      - name: Package the .ipa
+        run: |
+          mkdir build/Payload
+          cp -R build/GoataWoataML.xcarchive/Products/Applications/GoataWoataML.app build/Payload/
+          cd build
+          zip -qry GoataWoataML-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ios/build/GoataWoataML-unsigned.ipa
+          archive: false # the download is the .ipa itself
+          if-no-files-found: error

@@ -1,5 +1,5 @@
 {
-  "rules_version": "1",
+  "rules_version": "3",
   "laws": {
     "straight_feet": {
       "measurement": null,
@@ -11,7 +11,12 @@
       "score": null,
       "reason": "no front/back view"
     },
-    "knee_tracking": {
+    "knee_vs_foot": {
+      "measurement": null,
+      "score": null,
+      "reason": "no front/back view"
+    },
+    "knee_bow": {
       "measurement": null,
       "score": null,
       "reason": "no front/back view"
@@ -21,8 +26,8 @@
       "score": null,
       "reason": "no front/back view"
     },
-    "tail_back": {
-      "measurement": 5.0,
+    "back_chain": {
+      "measurement": 0.0,
       "score": 100.0,
       "reason": null
     },
@@ -41,11 +46,79 @@
       "score": 100.0,
       "reason": null
     },
-    "iabh": {
+    "ankle_collapse": {
       "measurement": null,
       "score": null,
       "reason": "no front/back view"
     }
   },
-  "overall": 100.0
+  "overall": 100.0,
+  "contacts": [
+    [
+      23,
+      "left"
+    ],
+    [
+      38,
+      "right"
+    ],
+    [
+      53,
+      "left"
+    ],
+    [
+      68,
+      "right"
+    ],
+    [
+      83,
+      "left"
+    ],
+    [
+      98,
+      "right"
+    ],
+    [
+      113,
+      "left"
+    ],
+    [
+      128,
+      "right"
+    ]
+  ],
+  "toe_offs": [
+    [
+      23,
+      "right"
+    ],
+    [
+      38,
+      "left"
+    ],
+    [
+      53,
+      "right"
+    ],
+    [
+      68,
+      "left"
+    ],
+    [
+      83,
+      "right"
+    ],
+    [
+      98,
+      "left"
+    ],
+    [
+      113,
+      "right"
+    ],
+    [
+      128,
+      "left"
+    ]
+  ]
 }

@@ -89,6 +89,17 @@ def test_peaks_exactly_four_tenths_apart_survive_timestamp_roundoff():
     assert [c.frame for c in ev.contacts if c.foot == "left"] == [10, 22]
 
 
+def test_later_of_two_equal_close_peaks_wins():
+    tr = synth_walk(n_steps=40)
+    # Many pairs of two heights, or an unstable sort may keep the order by luck.
+    first = 5 + 30 * np.arange(20)
+    tr.world[:, lm.LEFT_ANKLE, 2] = 0
+    for frames in (first, first + 4):
+        tr.world[frames, lm.LEFT_ANKLE, 2] = -np.tile([0.1, 0.2], 10)
+    ev = detect_events(tr, body_frame(tr))
+    assert [c.frame for c in ev.contacts if c.foot == "left"] == (first + 4).tolist()
+
+
 def test_stance_slices_end_at_toe_off():
     tr = synth_walk(n_steps=8)
     ev = detect_events(tr, body_frame(tr))

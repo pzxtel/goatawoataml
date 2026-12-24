@@ -1,0 +1,33 @@
+name: GoataWoataML
+
+packages:
+  GoataCore:
+    path: GoataCore
+  MediaPipe:
+    url: https://github.com/google-ai-edge/mediapipe
+    exactVersion: 1.4.0 # the mediapipe release in uv.lock
+
+targets:
+  GoataWoataML:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0" # MediaPipe 1.4.0's minimum
+    sources:
+      - path: App
+        excludes: [Resources]
+      - path: App/Resources
+        buildPhase: resources
+      - path: ../tests/fixtures/golden/laws.json
+        buildPhase: resources
+    dependencies:
+      - package: GoataCore
+      - package: MediaPipe
+        product: MediaPipeTasksVision
+    settings:
+      INFOPLIST_FILE: App/Info.plist
+      PRODUCT_BUNDLE_IDENTIFIER: io.github.goatawoataml
+      TARGETED_DEVICE_FAMILY: "1" # iPhone
+      SWIFT_VERSION: "6.0"
+      MARKETING_VERSION: 0.1.0
+      CURRENT_PROJECT_VERSION: "1"
+    scheme: {}

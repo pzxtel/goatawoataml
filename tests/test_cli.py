@@ -10,6 +10,7 @@ from goata.laws import score_walk
 from goata.record import load_record, new_record, video_for
 from goata.track import LEFT_ANKLE
 from tests.synth import synth_walk
+from tests.test_rescore import make_old, save_walk
 
 
 @pytest.fixture
@@ -28,17 +29,17 @@ def test_readout_lines():
     rec.meta["n_contacts"] = 9
     rec.meta["views_seen"] = ["front", "diagonal"]
     rec.meta["laws"]["straight_feet"]["score"] = 34.0
-    rec.meta["laws"]["iabh"]["score"] = -0.0
+    rec.meta["laws"]["ankle_collapse"]["score"] = -0.0
     rec.meta["overall"] = 68.0
-    rec.meta["overall_laws"] = ["straight_feet", "narrow_base", "knee_tracking", "level_columns", "head_control"]
+    rec.meta["overall_laws"] = ["straight_feet", "narrow_base", "knee_bow", "level_columns", "head_control"]
 
     lines = format_readout(rec).splitlines()
-    assert len(lines) == 11
+    assert len(lines) == 12
     assert lines[0] == "Walk 3f2a1b9c · 9 steps · views: front, diagonal"
-    assert lines[1] == "  Straight feet        34"
-    assert lines[5] == "  Tail back             —   can't tell (no side/diagonal view)"
-    assert lines[-2] == "  IABH (experimental)   0"
-    assert lines[-1] == "  Overall              68   (from 5 laws)"
+    assert lines[1] == "  Straight feet          34"
+    assert lines[6] == "  Back chain / stack      —   can't tell (no side/diagonal view)"
+    assert lines[-2] == "  Ankle collapse (exp)    0"
+    assert lines[-1] == "  Overall                68   (from 5 laws)"
 
 
 def test_missing_overall_with_two_visible_laws():
@@ -46,7 +47,7 @@ def test_missing_overall_with_two_visible_laws():
     rec = new_record(track, score_walk(track), "recorded", "auto")
     rec.meta["overall"] = None
     rec.meta["overall_laws"] = ["straight_feet", "head_control"]
-    assert format_readout(rec).splitlines()[-1] == "  Overall               —   can't tell"
+    assert format_readout(rec).splitlines()[-1] == "  Overall                 —   can't tell"
 
 
 @pytest.mark.parametrize("brief", [False, True], ids=["no-person", "brief-pose"])
@@ -285,3 +286,77 @@ def test_analyze_group_help_describes_public_codes(capsys):
         main(["analyze", "--help"])
     assert exc.value.code == 0
     assert "public made-up code" in " ".join(capsys.readouterr().out.lower().split())
+
+
+def test_cli_rescore_reports_counts_and_lost_labels(tmp_path, capsys):
+    current, auto, human = save_walk(tmp_path), save_walk(tmp_path), save_walk(tmp_path, "trusted", "p01")
+    make_old(tmp_path, auto.id)
+    make_old(tmp_path, human.id)
+
+    assert main(["rescore", str(tmp_path)]) == 0
+    result = capsys.readouterr()
+    assert result.out == (
+        "Rescored 2 walks. 1 was already current.\n"
+        "1 hand-labelled walk lost labels for renamed laws. "
+        f'Add them again with: uv run goata label "{tmp_path}"\n'
+    )
+    assert result.err == ""
+
+
+def test_cli_rescore_defaults_to_dataset_and_fails_on_a_damaged_walk(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    good, bad = save_walk(Path("dataset")), save_walk(Path("dataset"))
+    make_old(Path("dataset"), good.id)
+    make_old(Path("dataset"), bad.id)
+    (Path("dataset") / f"{bad.id}.npz").unlink()
+
+    assert main(["rescore"]) == 1
+    result = capsys.readouterr()
+    assert result.out == "Rescored 1 walk. 0 were already current.\n"
+    assert result.err.startswith(f"{bad.id}: ")
+
+
+def test_cli_rescore_relabel_advice_for_the_default_dataset(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    make_old(Path("dataset"), save_walk(Path("dataset"), "trusted", "p01").id)
+
+    assert main(["rescore"]) == 0
+    assert capsys.readouterr().out.endswith("Add them again with: uv run goata label\n")
+
+
+def test_cli_rescore_names_a_missing_folder(tmp_path, capsys):
+    missing = tmp_path / "no such walks"
+
+    assert main(["rescore", str(missing)]) == 1
+    result = capsys.readouterr()
+    assert result.out == ""
+    assert result.err == f"No dataset folder at {missing}\n"
+    assert not missing.exists()
+
+
+def test_cli_rescore_accepts_an_empty_folder(tmp_path, capsys):
+    assert main(["rescore", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "Rescored 0 walks. 0 were already current.\n"
+
+
+def test_cli_rescore_stops_on_newer_walks(tmp_path, capsys):
+    make_old(tmp_path, save_walk(tmp_path).id, rules_version="4")
+
+    assert main(["rescore", str(tmp_path)]) == 1
+    result = capsys.readouterr()
+    assert result.out == ""
+    assert result.err == "1 walk was scored with newer rules than this tool (3). Update the tool.\n"
+
+
+def test_cli_train_stops_on_old_walks_before_training_or_writing(tmp_path, capsys, monkeypatch):
+    dataset, models = tmp_path / "walks", tmp_path / "models"
+    make_old(dataset, save_walk(dataset, "trusted", "p01").id)
+    monkeypatch.setattr("goata.model.train", lambda metas: pytest.fail("Trained on old walks"))
+
+    assert main(["train", str(dataset), "--models", str(models)]) == 1
+    result = capsys.readouterr()
+    assert result.out == ""
+    assert result.err == (
+        f'1 walk was scored with older rules. Run: uv run goata rescore "{dataset}"\n'
+    )
+    assert not models.exists()

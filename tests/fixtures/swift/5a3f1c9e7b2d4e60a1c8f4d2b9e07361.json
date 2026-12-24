@@ -1,0 +1,89 @@
+{
+  "duration_s" : 4.966666666666667,
+  "fps" : 30.000000000000107,
+  "group" : "",
+  "id" : "5a3f1c9e7b2d4e60a1c8f4d2b9e07361",
+  "labels" : {
+    "laws" : {
+      "ankle_collapse" : "goata",
+      "back_chain" : "cant_tell",
+      "head_control" : "goata",
+      "heel_away" : "cant_tell",
+      "knee_bow" : "goata",
+      "knee_vs_foot" : "goata",
+      "level_columns" : "goata",
+      "limb_cadence" : "cant_tell",
+      "narrow_base" : "goata",
+      "straight_feet" : "goata"
+    },
+    "overall" : "goata"
+  },
+  "laws" : {
+    "ankle_collapse" : {
+      "measurement" : 0.009688951752586439,
+      "reason" : null,
+      "score" : 90.31104824741357
+    },
+    "back_chain" : {
+      "measurement" : null,
+      "reason" : "no side/diagonal view",
+      "score" : null
+    },
+    "head_control" : {
+      "measurement" : 0.001980257948129959,
+      "reason" : null,
+      "score" : 100
+    },
+    "heel_away" : {
+      "measurement" : null,
+      "reason" : "no side/diagonal view",
+      "score" : null
+    },
+    "knee_bow" : {
+      "measurement" : -0.5806858788513701,
+      "reason" : null,
+      "score" : 55.8068587885137
+    },
+    "knee_vs_foot" : {
+      "measurement" : 4.21679742751278,
+      "reason" : null,
+      "score" : 71.0839871375639
+    },
+    "level_columns" : {
+      "measurement" : 0.983842170115884,
+      "reason" : null,
+      "score" : 100
+    },
+    "limb_cadence" : {
+      "measurement" : null,
+      "reason" : "no side/diagonal view",
+      "score" : null
+    },
+    "narrow_base" : {
+      "measurement" : 0.5097354288035314,
+      "reason" : null,
+      "score" : 98.60922445663837
+    },
+    "straight_feet" : {
+      "measurement" : -0.394329562514971,
+      "reason" : null,
+      "score" : 100
+    }
+  },
+  "n_contacts" : 8,
+  "overall" : 90.76278104829754,
+  "overall_laws" : [
+    "straight_feet",
+    "narrow_base",
+    "knee_vs_foot",
+    "knee_bow",
+    "level_columns",
+    "head_control"
+  ],
+  "rules_version" : "3",
+  "source" : "live",
+  "trust" : "auto",
+  "views_seen" : [
+    "front"
+  ]
+}

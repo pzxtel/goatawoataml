@@ -15,6 +15,65 @@ def ctx_for(track: Track) -> MeasureContext:
     return MeasureContext(track, body, events, np.ones(len(track), bool), events.contacts.copy())
 
 
+def synth_raw(case: str) -> Track:
+    """Float32 skeletons as the pose model would emit them, each with one defect."""
+    walk = {
+        "noisy": {"knee_forward": 0.06, "knee_out_deg": 5},
+        "short_gap": {"n_steps": 12},
+        "long_gap": {"n_steps": 16, "yaw_deg": 90},
+        "dup_vfr": {"fps": 40},
+        "hidden_feet": {"n_steps": 12},
+        # Turning, or the view gate would hide the frame-rate reason on some laws.
+        "low_fps": {"n_steps": 16, "fps": 12, "turn_to_yaw": 90},
+    }[case]
+    track = synth_walk(**walk)
+    rng = np.random.default_rng(0)
+    t = track.t
+    world, image, visibility = (
+        a.astype(np.float32) for a in (track.world, track.image, track.visibility)
+    )
+
+    def lose_hips(frames):
+        for points in (world, image, visibility):
+            points[np.ix_(frames, [lm.LEFT_HIP, lm.RIGHT_HIP])] = np.nan
+
+    def add_noise():
+        # A clean walk has still hips and peaks no window size can move.
+        nonlocal world, image
+        world += rng.normal(0, 0.005, world.shape).astype(np.float32)
+        image += rng.normal(0, 0.002, image.shape).astype(np.float32)
+
+    feet = [lm.LEFT_HEEL, lm.RIGHT_HEEL, lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX]
+    if case == "noisy":
+        add_noise()
+        visibility[:] = 0.9
+        visibility[30:45, [lm.LEFT_HEEL, lm.LEFT_FOOT_INDEX]] = 0.3
+        image[60:70, feet, 1] = 1.05
+    elif case == "short_gap":
+        add_noise()
+        t = np.sort(t + rng.uniform(-0.2, 0.2, len(t)) / 30)
+        lose_hips(np.arange(60, 67))  # about 0.233 s, just under the 0.25 s bridge limit
+    elif case == "long_gap":
+        # A 1.9 s head (dropped), a 0.5 s gap, then 8 frames: just too long to bridge.
+        lose_hips(np.r_[58:73, 150:158])
+    elif case == "dup_vfr":
+        add_noise()
+        # Drop 3 frames in 8: the median rate (22.09) is then far from either mean.
+        kept = np.flatnonzero(np.isin(np.arange(len(t)) % 8, (0, 2, 4, 6, 7)))
+        t, world, image, visibility = (a[kept] for a in (t, world, image, visibility))
+        t = np.sort(t + rng.uniform(-0.2, 0.2, len(t)) / 40)
+        # One untracked twin before its frame and one after, so that neither
+        # keeping the first nor the last of a pair passes.
+        rows = np.insert(np.arange(len(t)), [40, 81], [40, 80])
+        t, world, image, visibility = (a[rows] for a in (t, world, image, visibility))
+        lose_hips([40, 82])
+    elif case == "hidden_feet":
+        visibility[:, feet + [lm.LEFT_KNEE, lm.RIGHT_KNEE]] = 0.3
+        # A split leaves a first piece with too few steps.
+        lose_hips(np.arange(66, 81))
+    return Track(t, world, image, visibility)
+
+
 def synth_walk(
     n_steps=8,
     fps=30.0,
@@ -29,6 +88,9 @@ def synth_walk(
     head_bob=0.0,
     ankle_drop=0.0,
     turn_to_yaw=None,
+    knee_forward=0.0,
+    knee_out_deg=0.0,
+    ankle_collapse=0.0,
 ) -> Track:
     """Alternate contacts at two steps per second, with half-second rests."""
     walk_time = n_steps * 0.5
@@ -82,12 +144,18 @@ def synth_walk(
         stance = walking & (cycle < 0.5)
         body[:, knee] = body[:, hip] + (0.45 / 0.85) * (body[:, ankle] - body[:, hip])
         body[stance, knee, 1] -= side * 0.45 * np.tan(np.radians(valgus_deg))
+        body[:, knee, 0] += knee_forward
+        body[:, knee, 1] += side * knee_forward * np.tan(np.radians(knee_out_deg))
+
+        # Collapse ramps in under load; the knee doesn't follow it.
+        last_contact = np.maximum.accumulate(np.where(cycle == 0.0, t, -np.inf))
+        loaded = np.where(np.isfinite(last_contact), np.clip((t - last_contact - 0.05) / 0.10, 0, 1), 0)
+        body[:, ankle, 1] -= side * ankle_collapse * 0.20 * loaded
 
         # Ankle drop is relative to the fixed heel-to-toe line.
         heel_forward = 0.30 * stride - 0.05
         place(heel, heel_forward, foot_left, -0.90)
         # Pitch decay follows elapsed seconds even when a step was rounded.
-        last_contact = np.maximum.accumulate(np.where(cycle == 0.0, t, -np.inf))
         pitch = np.radians(contact_pitch_deg) * np.maximum(0.0, 1.0 - (t - last_contact) / 0.1)
         reach = 0.20 * np.cos(pitch)
         place(

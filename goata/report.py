@@ -91,7 +91,7 @@ def build_report(metas: list[dict], models_dir: Path) -> str:
             trusted.append(meta)
     versions = sorted(version for version in by_version if version)
     if len(versions) > 1:
-        lines.append(f"Mixed rules versions: {', '.join(versions)}. Re-analyze old videos before comparing")
+        lines.append(f"Mixed rules versions: {', '.join(versions)}")
 
     agreements = []
     measurements = []

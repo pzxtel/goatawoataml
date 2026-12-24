@@ -1,7 +1,11 @@
 import os
+import socket
+import sys
 from contextlib import nullcontext
 from fractions import Fraction
+from hashlib import sha256
 from pathlib import Path
+from threading import Thread
 from types import SimpleNamespace
 
 import numpy as np
@@ -86,6 +90,7 @@ def test_ensure_model_retries_failed_download_and_reuses_cache(monkeypatch, tmp_
             raise OSError('connection lost')
 
     monkeypatch.setattr(pose, 'urlretrieve', download)
+    monkeypatch.setattr(pose, 'MODEL_SHA256', sha256(b'model bytes').hexdigest())
     with pytest.raises(OSError, match='connection lost'):
         pose.ensure_model(models_dir)
     assert list(models_dir.iterdir()) == []
@@ -94,6 +99,25 @@ def test_ensure_model_retries_failed_download_and_reuses_cache(monkeypatch, tmp_
     assert path.read_bytes() == b'model bytes'
     assert pose.ensure_model(models_dir) == path
     assert len(downloads) == 2
+
+
+def test_ensure_model_rejects_an_unexpected_download_but_keeps_a_cached_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        pose, 'urlretrieve', lambda url, destination: Path(destination).write_bytes(b'other model'))
+    with pytest.raises(ValueError, match='Run the command again.*update GoataWoataML'):
+        pose.ensure_model(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+    cached = tmp_path / 'pose_landmarker_full.task'
+    cached.write_bytes(b'my own model')
+    assert pose.ensure_model(tmp_path) == cached
+    assert cached.read_bytes() == b'my own model'
+
+
+def test_phone_build_uses_the_same_model():
+    workflow = Path(__file__).parents[1] / '.github' / 'workflows' / 'ios.yml'
+    text = workflow.read_text(encoding='utf-8')
+    assert pose.MODEL_URL in text and pose.MODEL_SHA256 in text
 
 
 def test_extract_raw_preserves_timestamps_and_missing_rows(monkeypatch):
@@ -146,6 +170,32 @@ def test_extract_raw_preserves_timestamps_and_missing_rows(monkeypatch):
     assert (previews[0][2] == 999).all()
 
 
+@pytest.mark.skipif(
+    sys.platform != 'win32' or not Path('models/pose_landmarker_full.task').is_file(),
+    reason='needs Windows and the downloaded pose model',
+)
+def test_mediapipe_statistics_go_to_the_dead_proxy(monkeypatch):
+    # A listener stands in for the dead proxy, so a MediaPipe that sends another way fails here.
+    requests = []
+    with socket.create_server(('127.0.0.1', 0)) as proxy:
+        proxy.settimeout(10)
+
+        def refuse():
+            client, _ = proxy.accept()
+            with client:
+                requests.append(client.recv(1024).split(b'\r\n')[0])
+                client.sendall(b'HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n')
+
+        listener = Thread(target=refuse, daemon=True)
+        listener.start()
+        monkeypatch.setattr(pose, 'DEAD_PROXY', f'127.0.0.1:{proxy.getsockname()[1]}')
+        rgb = np.zeros((240, 320, 3), dtype=np.uint8)
+        monkeypatch.setattr(pose, 'read_frames', lambda _: iter((n / 30, rgb) for n in range(3)))
+        pose.extract_raw(Path('walk.mov'), Path('models/pose_landmarker_full.task'))
+        listener.join(10)
+    assert requests == [b'CONNECT play.googleapis.com:443 HTTP/1.0']
+
+
 def test_low_visibility_becomes_nan_without_changing_source():
     track = synth_walk()
     foot = LEFT_FOOT_INDEX
@@ -170,7 +220,7 @@ def test_cropped_feet_cannot_be_scored_even_with_high_visibility():
     scores = score_walk(cleaned)
     assert scores.n_contacts == 16
     assert scores.laws['narrow_base'].score is not None
-    for name in ('straight_feet', 'heel_away', 'iabh'):
+    for name in ('straight_feet', 'heel_away', 'ankle_collapse'):
         result = scores.laws[name]
         assert result.score is None and result.measurement is None
         assert result.reason == 'feet not visible'

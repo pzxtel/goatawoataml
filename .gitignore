@@ -4,3 +4,6 @@ models/
 private/
 __pycache__/
 *.task
+ios/GoataCore/.build/
+ios/*.xcodeproj/
+ios/build/

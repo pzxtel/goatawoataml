@@ -11,12 +11,15 @@ from time import monotonic
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import FancyArrowPatch
 
 from goata import track as lm
+from goata.arrows import leg_arrows
 from goata.gait import body_frame, detect_events
 from goata.laws import LAWS
 from goata.pose import read_frames
 from goata.record import WalkRecord, iter_metas, load_record, save_meta, video_for
+from goata.rescore import rules_problem
 
 _VIEWS = ("front", "side", "top")
 _LABELS = {"g": "goata", "w": "woata", "c": "cant_tell", "b": "borderline"}
@@ -186,6 +189,8 @@ class _Playback:
 _BG, _PANEL = "#0c141e", "#142232"
 _TEXT, _MUTED = "#f2f7ff", "#b2c6d9"
 _LEFT, _RIGHT = "#66e6c4", "#ffbb76"
+_KNEE_COLORS = {"outside": "#3cdc50", "inside": "#f03c3c", "unloaded": "#969696"}
+_ARROW_M = 0.25
 _BONES = (
     (_TEXT, [lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER, lm.RIGHT_HIP, lm.LEFT_HIP, lm.LEFT_SHOULDER]),
     (_LEFT, [lm.LEFT_WRIST, 13, lm.LEFT_SHOULDER]),
@@ -242,7 +247,44 @@ def _label_table(fig, session, x):
     return refresh
 
 
-def _skeleton(fig, track, x, width):
+def _arrow_patches(ax):
+    patches = {}
+    for foot in ("left", "right"):
+        for part in ("foot", "knee"):
+            patches[foot, part] = ax.add_patch(FancyArrowPatch(
+                (0, 0), (0, 0), arrowstyle="->", mutation_scale=12, lw=2, shrinkA=0, shrinkB=0,
+                zorder=3, visible=False, gid=f"{foot} {part}",
+            ))
+    return patches
+
+
+def _draw_arrows(patches, world, points, forward, left, view):
+    for leg in leg_arrows(world, forward, left):
+        knee, toe, color = (
+            (lm.LEFT_KNEE, lm.LEFT_FOOT_INDEX, _LEFT) if leg.foot == "left"
+            else (lm.RIGHT_KNEE, lm.RIGHT_FOOT_INDEX, _RIGHT)
+        )
+        for part, joint, direction, ink, dashed in (
+            ("foot", toe, leg.toe, color, False),
+            ("knee", knee, leg.knee, _KNEE_COLORS[leg.state], leg.state == "inside"),
+        ):
+            patch = patches[leg.foot, part]
+            start = points[joint]
+            shown = direction is not None and bool(np.isfinite(start).all())
+            patch.set_visible(shown)
+            if not shown:
+                continue
+            if view == "front":
+                # Seen level, an arrow towards the camera would be a dot.
+                step = np.array([-left @ direction, -0.5 * forward @ direction])
+            else:
+                step = project(direction, forward, left, view)
+            patch.set_positions(start, start + _ARROW_M * step)
+            patch.set_color(ink)
+            patch.set_linestyle("--" if dashed else "-")
+
+
+def _skeleton(fig, track, x, width, arrows: bool):
     body = body_frame(track)
     events = detect_events(track, body)
     ax = _panel(fig, [x, .23, width, .66])
@@ -250,6 +292,7 @@ def _skeleton(fig, track, x, width):
     aspect = ax.bbox.width / ax.bbox.height
     lines = [(ax.plot([], [], "o-", color=color, lw=2.5, ms=5)[0], path) for color, path in _BONES]
     head, = ax.plot([], [], "o-", color=_TEXT, ms=17, lw=2, markevery=[0])
+    patches = _arrow_patches(ax) if arrows else None
     timeline = _panel(fig, [x, .17, width, .06])
     _text(timeline, .04, .5, "L", 10, _LEFT, weight="bold")
     _text(timeline, .09, .5, "R", 10, _RIGHT, weight="bold")
@@ -268,6 +311,8 @@ def _skeleton(fig, track, x, width):
         ears = points[[lm.LEFT_EAR, lm.RIGHT_EAR]].mean(axis=0)
         shoulders = points[[lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER]].mean(axis=0)
         head.set_data(*np.array([ears, shoulders]).T)
+        if patches:
+            _draw_arrows(patches, track.world[index], points, body.forward[index], body.left[index], view)
         pos = .41 + .54 * (track.t[index] - track.t[0]) / duration
         cursor.set_xdata([pos, pos])
         # Keep the scale fixed within a view, including across missing points.
@@ -302,7 +347,7 @@ def _review(session: LabelSession, video: Path | None) -> str | None:
 
     x = .30 if session.blind else .02
     split = .57 if session.blind else .44
-    draw, animated = _skeleton(fig, track, x, split - x - .015)
+    draw, animated = _skeleton(fig, track, x, split - x - .015, arrows=not session.blind)
     refresh = _label_table(fig, session, split)
     refresh()
     image = None
@@ -379,6 +424,8 @@ def _review(session: LabelSession, video: Path | None) -> str | None:
 
 
 def run_label_tool(dataset: Path, private: Path) -> None:
+    if problem := rules_problem(iter_metas(dataset), dataset):
+        raise ValueError(problem)
     ids = label_queue(dataset)
     if not ids:
         print("No walks to label.")

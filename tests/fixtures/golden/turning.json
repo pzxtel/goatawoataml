@@ -1,5 +1,5 @@
 {
-  "rules_version": "1",
+  "rules_version": "3",
   "laws": {
     "straight_feet": {
       "measurement": 0.03123428722312594,
@@ -7,13 +7,18 @@
       "reason": null
     },
     "narrow_base": {
-      "measurement": 0.4859847190820211,
+      "measurement": 0.46027271322603197,
       "score": 100.0,
       "reason": null
     },
-    "knee_tracking": {
-      "measurement": -1.4792974374741944e-17,
-      "score": 100.0,
+    "knee_vs_foot": {
+      "measurement": 6.830567131990672,
+      "score": 84.15283565995337,
+      "reason": null
+    },
+    "knee_bow": {
+      "measurement": -0.9045277702266393,
+      "score": 59.0452777022664,
       "reason": null
     },
     "level_columns": {
@@ -21,9 +26,9 @@
       "score": 100.0,
       "reason": null
     },
-    "tail_back": {
-      "measurement": 4.999799996654843,
-      "score": 99.99749995818554,
+    "back_chain": {
+      "measurement": -1.9999996920456466,
+      "score": 60.00000615908707,
       "reason": null
     },
     "heel_away": {
@@ -32,20 +37,152 @@
       "reason": null
     },
     "limb_cadence": {
-      "measurement": 0.9998953587935677,
+      "measurement": 0.9998975897462854,
       "score": 100.0,
       "reason": null
     },
     "head_control": {
-      "measurement": 0.0003475611597959714,
+      "measurement": 0.00013906344967086202,
       "score": 100.0,
       "reason": null
     },
-    "iabh": {
-      "measurement": 0.00018171020451965118,
-      "score": 99.87885986365357,
+    "ankle_collapse": {
+      "measurement": 0.03093462159831388,
+      "score": 69.06537840168612,
       "reason": null
     }
   },
-  "overall": 99.99920565219577
+  "overall": 87.11178531097978,
+  "contacts": [
+    [
+      23,
+      "left"
+    ],
+    [
+      38,
+      "right"
+    ],
+    [
+      53,
+      "left"
+    ],
+    [
+      68,
+      "right"
+    ],
+    [
+      83,
+      "left"
+    ],
+    [
+      98,
+      "right"
+    ],
+    [
+      113,
+      "left"
+    ],
+    [
+      128,
+      "right"
+    ],
+    [
+      143,
+      "left"
+    ],
+    [
+      158,
+      "right"
+    ],
+    [
+      173,
+      "left"
+    ],
+    [
+      188,
+      "right"
+    ],
+    [
+      203,
+      "left"
+    ],
+    [
+      218,
+      "right"
+    ],
+    [
+      233,
+      "left"
+    ],
+    [
+      248,
+      "right"
+    ]
+  ],
+  "toe_offs": [
+    [
+      23,
+      "right"
+    ],
+    [
+      38,
+      "left"
+    ],
+    [
+      53,
+      "right"
+    ],
+    [
+      68,
+      "left"
+    ],
+    [
+      83,
+      "right"
+    ],
+    [
+      98,
+      "left"
+    ],
+    [
+      113,
+      "right"
+    ],
+    [
+      128,
+      "left"
+    ],
+    [
+      143,
+      "right"
+    ],
+    [
+      158,
+      "left"
+    ],
+    [
+      173,
+      "right"
+    ],
+    [
+      188,
+      "left"
+    ],
+    [
+      203,
+      "right"
+    ],
+    [
+      218,
+      "left"
+    ],
+    [
+      233,
+      "right"
+    ],
+    [
+      248,
+      "left"
+    ]
+  ]
 }

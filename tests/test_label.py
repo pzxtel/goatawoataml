@@ -327,25 +327,23 @@ def test_unreadable_knee_hides_the_previous_arrow():
         plt.close(fig)
 
 
-@pytest.mark.parametrize(("knee_out_deg", "color", "style", "side"), [
-    (20, "#3cdc50", "solid", 1), (-20, "#f03c3c", "dashed", -1),
-])
-def test_review_knee_arrow_in_the_front_view(knee_out_deg, color, style, side):
+@pytest.mark.parametrize("out", [20, 0, -20])
+def test_review_knee_arrow_is_grey_and_solid(out):
     plt.switch_backend("Agg")
     # The synthetic walker's feet stay level, so the loaded leg comes from the arrow pose.
     track = synth_walk()
     fig = plt.figure()
     try:
         draw, (ax, _) = _skeleton(fig, track, .02, .4, arrows=True)
-        track.world[30] = pose(knee_out_deg)
+        track.world[30] = pose(out)
         draw(30, "front")
         arrow = _arrows(fig)["left knee"]
         assert arrow.get_visible()
-        assert to_hex(arrow.get_edgecolor()) == color
-        assert arrow.get_linestyle() in (style, {"solid": "-", "dashed": "--"}[style])
+        assert to_hex(arrow.get_edgecolor()) == "#969696"
+        assert arrow.get_linestyle() in ("solid", "-")
         # On screen, the walker's left is on the viewer's right.
         start, end = ax.transData.transform(arrow._posA_posB)
-        assert side * (end[0] - start[0]) > 0
+        assert np.sign(np.round(end[0] - start[0], 6)) == np.sign(out)
         track.world[30, LEFT_KNEE] = np.nan
         draw(30, "front")
         assert not arrow.get_visible()

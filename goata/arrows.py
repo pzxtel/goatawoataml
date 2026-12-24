@@ -4,10 +4,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from goata import track as lm
 from goata.gait import horizontal
-from goata.measures import _FEET, _roundoff, knee_offset, turn_deg
-from goata.track import UP
+from goata.measures import _FEET, knee_offset
 
 
 @dataclass(frozen=True)
@@ -15,7 +13,6 @@ class LegArrows:
     foot: str  # "left" or "right"
     toe: np.ndarray | None  # level unit vector from heel to toe
     knee: np.ndarray | None  # level unit vector of the knee's direction; None unless readable
-    state: str  # "outside", "inside" or "unloaded"
 
 
 def _level(v: np.ndarray) -> np.ndarray | None:
@@ -23,25 +20,16 @@ def _level(v: np.ndarray) -> np.ndarray | None:
     return unit if np.isfinite(unit).all() else None
 
 
-def leg_arrows(points: np.ndarray, forward: np.ndarray, left: np.ndarray) -> list[LegArrows]:
+def leg_arrows(points: np.ndarray, forward: np.ndarray) -> list[LegArrows]:
     """The left then the right leg of one (33, 3) frame."""
     points = np.where(np.isfinite(points), points, np.nan)
-    mid_hip = (points[lm.LEFT_HIP] + points[lm.RIGHT_HIP]) / 2
     legs = []
-    for foot, other in zip(_FEET, _FEET[::-1]):
-        ankle = points[foot.ankle]
+    for foot in _FEET:
         toe = _level(points[foot.toe] - points[foot.heel])
         knee = _level(knee_offset(
-            points[[foot.hip]], points[[foot.knee]], ankle[None], forward[None]
+            points[[foot.hip]], points[[foot.knee]], points[[foot.ankle]], forward[None]
         )[0])
-        state = "unloaded"
-        # A guide from this one frame. The score uses the detected steps.
-        lower = (points[other.ankle] - ankle) @ UP > _roundoff()
-        ahead = (ankle - mid_hip) @ forward > _roundoff()
-        if lower and ahead and toe is not None and knee is not None:
-            turn = turn_deg(knee[None], toe[None], forward[None], left[None], foot.outward)[0]
-            state = "outside" if turn >= -1e-6 else "inside"
-        legs.append(LegArrows(foot.name, toe, knee, state))
+        legs.append(LegArrows(foot.name, toe, knee))
     return legs
 
 

@@ -10,7 +10,7 @@ from goata.arrows import image_step, leg_arrows
 from goata.laws import LAWS, score_walk
 from goata.track import LEFT_HIP, LEFT_KNEE
 from tests.synth import synth_walk
-from tests.test_arrows import FORWARD, LEFT, pose
+from tests.test_arrows import FORWARD, pose
 
 
 def test_panel_fits_every_law():
@@ -123,7 +123,7 @@ def test_quit_closes_window_and_video_iterator(monkeypatch, display):
     assert len(frames) == len(closed) == len(decoder_closed) == 1
 
 
-GREEN, RED, GREY = preview._KNEE_COLORS.values()
+GREY = (150, 150, 150)
 
 
 def _draw_left_leg(hidden=(), **kwargs):
@@ -132,7 +132,7 @@ def _draw_left_leg(hidden=(), **kwargs):
     points[lm.LEFT_SHOULDER], points[lm.RIGHT_SHOULDER] = (0.18, -0.5, 0), (-0.18, -0.5, 0)
     image = 0.5 + points[:, :2] / (2.4 + points[:, 2:])
     image[list(hidden)] = np.nan
-    leg = leg_arrows(points, FORWARD, LEFT)[0]
+    leg = leg_arrows(points, FORWARD)[0]
     rgb = np.zeros((600, 600, 3), dtype=np.uint8)
     picture = preview._render(rgb, image, None, [leg])[:, :600]
     pixels = image * 599
@@ -154,23 +154,16 @@ def _along(picture, start, direction, length, color):
     return _is(picture, color)[y, x]
 
 
-@pytest.mark.parametrize(("kwargs", "color", "side"), [
-    ({"out_deg": 20}, GREEN, 1), ({"out_deg": -20}, RED, -1), ({"ahead": -0.05}, GREY, 1),
-])
-def test_knee_arrow_colour_and_direction(kwargs, color, side):
-    picture, pixels, leg, length, _, _ = _draw_left_leg(**kwargs)
+@pytest.mark.parametrize("out", [20, 0, -20])
+def test_knee_arrow_is_grey_and_solid_whichever_way_it_points(out):
+    picture, pixels, leg, length, _, _ = _draw_left_leg(out_deg=out)
     knee = pixels[lm.LEFT_KNEE]
-    y, x = np.nonzero(_is(picture, color))
+    y, x = np.nonzero(_is(picture, GREY))
     # The walker's left is on the viewer's right.
     assert y.min() >= knee[1] - 3
-    assert side * (x.mean() - knee[0]) > 0
-    assert all(not _is(picture, other).any() for other in (GREEN, RED, GREY) if other != color)
-    drawn = _along(picture, knee, leg.knee, length, color)
-    if color == RED:
-        # Dashed: red again after at least one gap, so colour isn't the only signal.
-        assert np.count_nonzero(np.diff(drawn.astype(int)) == 1) >= 1
-    else:
-        assert drawn.all()
+    offset = x.mean() - knee[0]
+    assert np.sign(offset if abs(offset) > 2 else 0) == np.sign(out)
+    assert _along(picture, knee, leg.knee, length, GREY).all()
 
 
 def test_foot_arrow_starts_at_the_toe_in_the_leg_colour():
@@ -182,7 +175,7 @@ def test_foot_arrow_starts_at_the_toe_in_the_leg_colour():
 def test_one_hidden_shoulder_or_hip_keeps_the_arrows(hidden):
     picture, pixels, leg, length, _, _ = _draw_left_leg(hidden)
     assert _along(picture, pixels[lm.LEFT_FOOT_INDEX], leg.toe, length, preview._ACCENT).all()
-    assert _along(picture, pixels[lm.LEFT_KNEE], leg.knee, length, GREEN).all()
+    assert _along(picture, pixels[lm.LEFT_KNEE], leg.knee, length, GREY).all()
 
 
 @pytest.mark.filterwarnings("error")

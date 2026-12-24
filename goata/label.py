@@ -189,7 +189,7 @@ class _Playback:
 _BG, _PANEL = "#0c141e", "#142232"
 _TEXT, _MUTED = "#f2f7ff", "#b2c6d9"
 _LEFT, _RIGHT = "#66e6c4", "#ffbb76"
-_KNEE_COLORS = {"outside": "#3cdc50", "inside": "#f03c3c", "unloaded": "#969696"}
+_KNEE_GREY = "#969696"
 _ARROW_M = 0.25
 _BONES = (
     (_TEXT, [lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER, lm.RIGHT_HIP, lm.LEFT_HIP, lm.LEFT_SHOULDER]),
@@ -259,14 +259,14 @@ def _arrow_patches(ax):
 
 
 def _draw_arrows(patches, world, points, forward, left, view):
-    for leg in leg_arrows(world, forward, left):
+    for leg in leg_arrows(world, forward):
         knee, toe, color = (
             (lm.LEFT_KNEE, lm.LEFT_FOOT_INDEX, _LEFT) if leg.foot == "left"
             else (lm.RIGHT_KNEE, lm.RIGHT_FOOT_INDEX, _RIGHT)
         )
-        for part, joint, direction, ink, dashed in (
-            ("foot", toe, leg.toe, color, False),
-            ("knee", knee, leg.knee, _KNEE_COLORS[leg.state], leg.state == "inside"),
+        for part, joint, direction, ink in (
+            ("foot", toe, leg.toe, color),
+            ("knee", knee, leg.knee, _KNEE_GREY),
         ):
             patch = patches[leg.foot, part]
             start = points[joint]
@@ -281,7 +281,6 @@ def _draw_arrows(patches, world, points, forward, left, view):
                 step = project(direction, forward, left, view)
             patch.set_positions(start, start + _ARROW_M * step)
             patch.set_color(ink)
-            patch.set_linestyle("--" if dashed else "-")
 
 
 def _skeleton(fig, track, x, width, arrows: bool):

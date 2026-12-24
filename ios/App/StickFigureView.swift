@@ -37,13 +37,7 @@ struct StickFigureView: View {
     private static let right = Color(red: 1.0, green: 0.72, blue: 0.44)
     private static let outline = Color(white: 0.08)
 
-    private static func kneeColor(_ state: LegArrows.State) -> Color {
-        switch state {
-        case .outside: Color(red: 0.24, green: 0.86, blue: 0.31)
-        case .inside: Color(red: 0.94, green: 0.24, blue: 0.24)
-        case .unloaded: Color(white: 0.59)
-        }
-    }
+    private static let kneeGrey = Color(white: 0.59)
 
     var body: some View {
         Canvas { context, size in
@@ -88,22 +82,21 @@ struct StickFigureView: View {
                 leg.foot == .left
                 ? (Landmark.leftKnee, Landmark.leftFootIndex, Self.left)
                 : (Landmark.rightKnee, Landmark.rightFootIndex, Self.right)
-            for (joint, direction, color, dashed) in [
-                (toe, leg.toe, legColor, false),
-                (knee, leg.knee, Self.kneeColor(leg.state), leg.state == .inside),
+            for (joint, direction, color) in [
+                (toe, leg.toe, legColor), (knee, leg.knee, Self.kneeGrey),
             ] {
                 let start = points[joint]
                 guard let direction, start.x.isFinite, start.y.isFinite else { continue }
                 let step = imageStep(direction)
                 drawArrow(
                     from: start, step: CGVector(dx: length * step.x, dy: length * step.y),
-                    color: color, dashed: dashed, in: context)
+                    color: color, in: context)
             }
         }
     }
 
     private func drawArrow(
-        from start: CGPoint, step: CGVector, color: Color, dashed: Bool, in context: GraphicsContext
+        from start: CGPoint, step: CGVector, color: Color, in context: GraphicsContext
     ) {
         let end = CGPoint(x: start.x + step.dx, y: start.y + step.dy)
         var shaft = Path()
@@ -118,14 +111,11 @@ struct StickFigureView: View {
             head.addLine(
                 to: CGPoint(x: end.x + back.dx + sign * side.dx, y: end.y + back.dy + sign * side.dy))
         }
-        // A dashed shaft is every other fifth. Butt caps keep the gaps open.
-        let dash = dashed ? [hypot(step.dx, step.dy) / 5] : []
         for (width, ink) in [(CGFloat(8), Self.outline), (4, color)] {
-            context.stroke(
-                shaft, with: .color(ink),
-                style: StrokeStyle(lineWidth: width, lineCap: dashed ? .butt : .round, dash: dash))
-            context.stroke(
-                head, with: .color(ink), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            for path in [shaft, head] {
+                context.stroke(
+                    path, with: .color(ink), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            }
         }
     }
 }

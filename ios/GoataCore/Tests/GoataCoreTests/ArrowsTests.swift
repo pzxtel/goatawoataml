@@ -30,17 +30,6 @@ final class ArrowsTests: XCTestCase {
         return p
     }
 
-    /// The same walker with left and right swapped, so the right leg is loaded.
-    private func mirrored(_ points: [SIMD3<Double>]) -> [SIMD3<Double>] {
-        var out = points.map { SIMD3(-$0.x, $0.y, $0.z) }
-        for (a, b) in [
-            (Landmark.leftHip, Landmark.rightHip), (Landmark.leftKnee, Landmark.rightKnee),
-            (Landmark.leftAnkle, Landmark.rightAnkle), (Landmark.leftHeel, Landmark.rightHeel),
-            (Landmark.leftFootIndex, Landmark.rightFootIndex),
-        ] { out.swapAt(a, b) }
-        return out
-    }
-
     private func legs(
         _ world: [SIMD3<Double>], visibility: [Double]? = nil, gravity: SIMD3<Double>? = nil
     ) -> [LegArrows] {
@@ -60,17 +49,6 @@ final class ArrowsTests: XCTestCase {
         for i in 0..<3 { XCTAssertEqual(a[i], b[i], accuracy: 1e-9, line: line) }
     }
 
-    func testStateFollowsTheKneeAgainstTheFoot() {
-        XCTAssertEqual(legs(pose(outDeg: 20))[0].state, .outside)
-        XCTAssertEqual(legs(pose(outDeg: 0))[0].state, .outside)
-        XCTAssertEqual(legs(pose(outDeg: -20))[0].state, .inside)
-    }
-
-    func testRightLegStateFollowsTheKneeAgainstTheFoot() {
-        XCTAssertEqual(legs(mirrored(pose(outDeg: 20)))[1].state, .outside)
-        XCTAssertEqual(legs(mirrored(pose(outDeg: -20)))[1].state, .inside)
-    }
-
     func testDirectionsAreLevelUnitVectors() {
         let leg = legs(pose())[0]
         XCTAssertNotNil(leg.toe)
@@ -82,15 +60,12 @@ final class ArrowsTests: XCTestCase {
     func testStraightLegHasNoKneeArrow() {
         let leg = legs(pose(kneeForward: 0.02))[0]
         XCTAssertNil(leg.knee)
-        XCTAssertEqual(leg.state, .unloaded)
         XCTAssertNotNil(leg.toe)
     }
 
-    func testLegBehindOrLiftedIsUnloaded() {
-        XCTAssertEqual(legs(pose(ahead: -0.05))[0].state, .unloaded)
-        let lifted = legs(pose(otherAnkleY: 0.95))[0]
-        XCTAssertEqual(lifted.state, .unloaded)
-        XCTAssertNotNil(lifted.knee)
+    func testLegBehindOrLiftedKeepsItsKneeArrow() {
+        XCTAssertNotNil(legs(pose(ahead: -0.05))[0].knee)
+        XCTAssertNotNil(legs(pose(otherAnkleY: 0.95))[0].knee)
     }
 
     func testUnseenJointsDropOnlyWhatNeedsThem() {
@@ -98,7 +73,6 @@ final class ArrowsTests: XCTestCase {
         points[Landmark.leftHeel] = SIMD3(repeating: .nan)
         let leg = legs(points)[0]
         XCTAssertNil(leg.toe)
-        XCTAssertEqual(leg.state, .unloaded)
         XCTAssertNotNil(leg.knee)
         points = pose()
         points[Landmark.leftHip] = SIMD3(repeating: .nan)
@@ -117,7 +91,6 @@ final class ArrowsTests: XCTestCase {
             let level = legs(pose(outDeg: outDeg))
             let rolled = legs(pose(outDeg: outDeg).map(roll), gravity: roll(gravity))
             for (a, b) in zip(rolled, level) {
-                XCTAssertEqual(a.state, b.state)
                 assertClose(a.toe, b.toe)
                 assertClose(a.knee, b.knee)
             }

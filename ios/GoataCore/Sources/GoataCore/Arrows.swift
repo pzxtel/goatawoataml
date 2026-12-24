@@ -1,9 +1,7 @@
 /// Knee and foot direction arrows for one frame.
 public struct LegArrows: Equatable, Sendable {
-    public enum State: Sendable { case outside, inside, unloaded }
     public let foot: Foot
     public let toe, knee: SIMD3<Double>?  // level unit vectors; knee is nil unless readable
-    public let state: State
 }
 
 private func levelDirection(_ v: SIMD3<Double>) -> SIMD3<Double>? {
@@ -29,25 +27,16 @@ public func legArrows(
         Track(
             t: [0], world: [points], image: [Array(repeating: .zero, count: n)],
             visibility: [visibility]))
-    let (forward, left) = (body.forward[0], body.left[0])
-    let midHip = (points[Landmark.leftHip] + points[Landmark.rightHip]) / 2
+    let forward = body.forward[0]
 
-    return [(Foot.left, Foot.right), (.right, .left)].map { foot, other in
+    return [Foot.left, .right].map { foot in
         let leg = Leg(foot)
-        let ankle = points[leg.ankle]
         let toe = levelDirection(points[leg.toe] - points[leg.heel])
         let knee = levelDirection(
             kneeOffset(
-                hip: points[leg.hip], knee: points[leg.knee], ankle: ankle, forward: forward))
-        var state = LegArrows.State.unloaded
-        // A guide from this one frame. The score uses the detected steps.
-        let lower = ((points[Leg(other).ankle] - ankle) * up).sum() > roundoff
-        let ahead = ((ankle - midHip) * forward).sum() > roundoff
-        if lower, ahead, let toe, let knee {
-            let turn = turnDeg(knee, from: toe, forward: forward, left: left, outward: leg.outward)
-            state = turn >= -1e-6 ? .outside : .inside
-        }
-        return LegArrows(foot: foot, toe: toe, knee: knee, state: state)
+                hip: points[leg.hip], knee: points[leg.knee], ankle: points[leg.ankle],
+                forward: forward))
+        return LegArrows(foot: foot, toe: toe, knee: knee)
     }
 }
 

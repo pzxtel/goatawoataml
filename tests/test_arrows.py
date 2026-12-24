@@ -4,7 +4,7 @@ import pytest
 from goata import track as lm
 from goata.arrows import image_step, leg_arrows
 
-FORWARD, LEFT = np.array([0.0, 0, -1]), np.array([1.0, 0, 0])
+FORWARD = np.array([0.0, 0, -1])
 OUT_20 = [np.sin(np.radians(20)), 0, -np.cos(np.radians(20))]
 
 
@@ -23,29 +23,9 @@ def pose(out_deg=20.0, knee_forward=0.06, ahead=0.10, other_ankle_y=0.80):
 
 
 def left_leg(points):
-    arrows = leg_arrows(points, FORWARD, LEFT)
+    arrows = leg_arrows(points, FORWARD)
     assert [a.foot for a in arrows] == ["left", "right"]
     return arrows[0]
-
-
-@pytest.mark.parametrize(("out_deg", "state"), [(20, "outside"), (0, "outside"), (-20, "inside")])
-def test_state_follows_the_knee_against_the_foot(out_deg, state):
-    assert left_leg(pose(out_deg)).state == state
-
-
-def mirrored(points):
-    """The same walker with left and right swapped, so the right leg is loaded."""
-    out = points * (-1, 1, 1)
-    for a, b in ((lm.LEFT_HIP, lm.RIGHT_HIP), (lm.LEFT_KNEE, lm.RIGHT_KNEE),
-                 (lm.LEFT_ANKLE, lm.RIGHT_ANKLE), (lm.LEFT_HEEL, lm.RIGHT_HEEL),
-                 (lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX)):
-        out[[a, b]] = out[[b, a]]
-    return out
-
-
-@pytest.mark.parametrize(("out_deg", "state"), [(20, "outside"), (-20, "inside")])
-def test_right_leg_state_follows_the_knee_against_the_foot(out_deg, state):
-    assert leg_arrows(mirrored(pose(out_deg)), FORWARD, LEFT)[1].state == state
 
 
 def test_directions_are_level_unit_vectors():
@@ -56,25 +36,24 @@ def test_directions_are_level_unit_vectors():
 
 def test_straight_leg_has_no_knee_arrow():
     leg = left_leg(pose(knee_forward=0.02))
-    assert leg.knee is None and leg.state == "unloaded" and leg.toe is not None
+    assert leg.knee is None and leg.toe is not None
 
 
-def test_leg_behind_or_lifted_is_unloaded():
-    assert left_leg(pose(ahead=-0.05)).state == "unloaded"
-    lifted = left_leg(pose(other_ankle_y=0.95))
-    assert lifted.state == "unloaded" and lifted.knee is not None
+def test_leg_behind_or_lifted_keeps_its_knee_arrow():
+    assert left_leg(pose(ahead=-0.05)).knee is not None
+    assert left_leg(pose(other_ankle_y=0.95)).knee is not None
 
 
 def test_unseen_joints_drop_only_what_needs_them():
     points = pose()
     points[lm.LEFT_HEEL] = np.nan
     leg = left_leg(points)
-    assert leg.toe is None and leg.state == "unloaded" and leg.knee is not None
+    assert leg.toe is None and leg.knee is not None
     points = pose()
     points[[lm.LEFT_HIP, lm.RIGHT_HIP]] = np.nan
     assert left_leg(points).knee is None
     assert all(a.knee is None and a.toe is None
-               for a in leg_arrows(np.full((33, 3), np.nan), FORWARD, LEFT))
+               for a in leg_arrows(np.full((33, 3), np.nan), FORWARD))
 
 
 @pytest.mark.parametrize(("direction", "step"), [

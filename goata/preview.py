@@ -21,7 +21,7 @@ _TEXT = (241, 237, 231)
 _MUTED = (172, 160, 148)
 _ACCENT = (172, 224, 114)
 _RIGHT_LEG = (112, 184, 255)
-_KNEE_COLORS = {"outside": (80, 220, 60), "inside": (60, 60, 240), "unloaded": (150, 150, 150)}
+_KNEE_GREY = (150, 150, 150)
 _LEFT_ELBOW, _RIGHT_ELBOW = 13, 14
 _BONE_PATHS = (
     (_TEXT, (lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER, lm.RIGHT_HIP, lm.LEFT_HIP, lm.LEFT_SHOULDER)),
@@ -76,17 +76,12 @@ def _draw_panel(panel: np.ndarray, scores: WalkScores | None) -> None:
     write("Q  Quit preview", footer, 0.48, _MUTED)
 
 
-def _draw_arrow(
-    bgr: np.ndarray, start: np.ndarray, step: np.ndarray, color: tuple, dashed: bool
-) -> None:
+def _draw_arrow(bgr: np.ndarray, start: np.ndarray, step: np.ndarray, color: tuple) -> None:
     end = start + step
-    # A dashed shaft is every other fifth; the head is two short lines back from the tip.
-    parts = [(start + step * a / 5, start + step * (a + 1) / 5) for a in (0, 2, 4)]
-    if not dashed:
-        parts = [(start, end)]
+    # The head is two short lines back from the tip.
     back = -0.3 * step
     side = 0.6 * np.array([-back[1], back[0]])
-    parts += [(end, end + back + side), (end, end + back - side)]
+    parts = [(start, end), (end, end + back + side), (end, end + back - side)]
     for width, ink in ((4, (20, 20, 20)), (2, color)):
         for a, b in parts:
             cv2.line(bgr, tuple(np.rint(a).astype(int)), tuple(np.rint(b).astype(int)), ink, width, cv2.LINE_AA)
@@ -107,13 +102,10 @@ def _draw_arrows(bgr: np.ndarray, pixels: np.ndarray, arrows: list[LegArrows]) -
             "right": (lm.RIGHT_KNEE, lm.RIGHT_FOOT_INDEX, _RIGHT_LEG)}
     for leg in arrows:
         knee, toe, leg_color = legs[leg.foot]
-        for joint, direction, color, dashed in (
-            (toe, leg.toe, leg_color, False),
-            (knee, leg.knee, _KNEE_COLORS[leg.state], leg.state == "inside"),
-        ):
+        for joint, direction, color in ((toe, leg.toe, leg_color), (knee, leg.knee, _KNEE_GREY)):
             if direction is None or not np.isfinite(pixels[joint]).all():
                 continue
-            _draw_arrow(bgr, pixels[joint], length * image_step(direction), color, dashed)
+            _draw_arrow(bgr, pixels[joint], length * image_step(direction), color)
 
 
 def _render(
@@ -171,7 +163,7 @@ def show_preview(video: Path, track: lm.Track) -> None:
                 if not window_open:
                     cv2.namedWindow(_WINDOW, cv2.WINDOW_AUTOSIZE)
                     window_open = True
-                arrows = leg_arrows(track.world[nearest], body.forward[nearest], body.left[nearest])
+                arrows = leg_arrows(track.world[nearest], body.forward[nearest])
                 cv2.imshow(_WINDOW, _render(rgb, track.image[nearest], scores, arrows))
                 if clock_start is None:
                     clock_start = monotonic() - (timestamp - start)

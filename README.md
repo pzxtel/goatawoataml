@@ -3,7 +3,7 @@
 # GoataWoataML
 
 GoataWoataML is an open-source Windows command-line tool for studying gait. It uses
-MediaPipe Pose to turn a walking video into a 3D skeleton track and score it against
+MediaPipe Pose to turn a walking video into a skeleton track and score it against
 GOATA (Greatest Of All Time Actions) movement rules. You can review and label walks
 and compare a trained model with the rules. An [iPhone app](#iphone-app) scores a
 walk live with the same rules.
@@ -26,7 +26,10 @@ downloads the full MediaPipe Pose Landmarker model. It reuses the cached
 ## Record a trusted walk
 
 1. Record yourself or someone who has agreed to be recorded. Put the phone on a
-   tripod at hip height and keep it level.
+   tripod at about hip height and keep it level, sideways and front to back. The PC
+   tool takes the camera as level, so a tilted phone changes the angles it reads. From
+   the front or back, steps are found from which foot is lower in the picture, so the
+   camera has to be well above the feet.
 2. Use 1080p at 30 or 60 fps. Frame one walker and keep their whole body, including
    both feet, in view through the entire route.
 3. Walk about five steps toward the camera, turn, then walk about five steps across
@@ -78,13 +81,7 @@ the label tool instead show them from the side and from straight above.
 
 - The arrow at the toe shows where the foot points, in the leg's colour.
 - The arrow at the knee shows where the knee points. It appears only when the knee
-  is bent forward enough to read.
-
-The knee arrow is coloured while the leg looks loaded: its foot is the lower one and
-ahead of the hips. It is **green** when the knee points at least as far out as the
-foot, and **red and dashed** when it points further in. Dashed always means inside.
-It is **grey** the rest of the time. The colour is a guide from a single frame; the
-score uses the detected steps.
+  is bent forward enough to read. It is always grey.
 
 `analyze --show`, the [label tool](#label) and the [iPhone app](#iphone-app) draw
 the arrows.
@@ -164,13 +161,21 @@ except labels for laws that have been renamed; it says how many walks lost some,
 you can add them again with `label`. If any walk was scored by a newer version of
 the tool, `rescore` changes nothing: update the tool.
 
+Walks saved before rules version 4 don't hold the picture's shape, so after `rescore`
+every law says "can't tell" (`picture shape not saved`) and there is no overall. Run
+`analyze` on PC clips again, and record iPhone walks again. A new analysis is a new
+walk without the old labels: label it, then delete the old walk's `.npz` and `.json`
+so the walk isn't counted twice.
+
 ## Walk records and privacy
 
 `dataset/` is published as-is, including skeleton tracks, metadata and any group
 codes. Each walk has a random ID shared by two files.
 
 - `<id>.npz` stores 33 landmark positions per tracked frame in 3D world and 2D
-  image coordinates, plus visibility and frame timestamps.
+  image coordinates, plus visibility and frame timestamps. It also stores the
+  picture's shape (width divided by height) and the camera's sideways tilt in each
+  frame. The PC tool saves the tilt as zero.
 - `<id>.json` stores walk metadata, including duration, frame rate, foot contacts
   counted, views, source, trust, group code, rules version, measurements, scores
   and labels.
@@ -196,30 +201,51 @@ head control also need a second of supported view. The other laws need at least 
 contacts per foot in supported views.
 
 The overall score is a weighted average of the scored laws and needs at least three.
-Ankle collapse is experimental and left out of it. The tracker has one ankle point
-and can't see the inner ankle bone, so that law only estimates how far the ankle
+Experimental laws are shown but left out of it. The tracker has one ankle point and
+can't see the inner ankle bone, so Ankle collapse only estimates how far the ankle
 moves inward.
 
-| Law | Weight | Measurement | Camera views |
-| --- | --- | --- | --- |
-| Straight feet | 2 | Toe-out angle relative to the body's forward axis at mid-stance | Front, back, diagonal |
-| Narrow base | 1 | Ankle spacing at contacts divided by hip width | Front, back |
-| Knee vs foot | 0.5 | How much further out than the foot the bent knee points during loading | Front, back |
-| Knee bow | 1 | Angle of the knee in or out from the hip-to-ankle line during loading; bowed out scores higher | Front, back |
-| Level columns | 1 | Larger of the average shoulder and hip tilts | Front, back |
-| Back chain / stack | 2 | How far the trunk or thigh angle leaves its range as the body passes over the foot | Side, diagonal |
-| Heel away | 1 | Heel-to-toe pitch at foot contact | Side, diagonal |
-| Limb cadence | 0.5 | Correlation of forward and backward motion between opposite wrists and ankles | Side, diagonal |
-| Head control | 1 | Vertical and lateral head wobble relative to the pelvis, scaled by estimated body height | Front, back, side, diagonal |
-| Ankle collapse (experimental) | none | Inward movement of the ankle over the foot from landing to loading, scaled by foot length | Front, back |
+MediaPipe gives each point in the picture and as an estimate in 3D. The 3D estimate
+changes with the side the camera is on, so foot contacts and four laws are read from
+the picture points instead.
+
+| Law | Weight | Measurement | Camera views | Read from |
+| --- | --- | --- | --- | --- |
+| Straight feet | 2 | Toe-out angle relative to the body's forward axis at mid-stance | Front | 3D |
+| Narrow base | 1 | Ankle spacing at contacts divided by hip width | Front, back | Picture |
+| Knee vs foot (experimental) | none | How much further out than the foot the bent knee points during loading | Front | 3D |
+| Knee bow | 1 | Angle of the knee in or out from the hip-to-ankle line during loading; bowed out scores higher | Front, back | Picture |
+| Level columns | 1 | Larger of the average shoulder and hip tilts | Front, back | 3D |
+| Back chain / stack | 2 | How far the trunk or thigh angle leaves its range as the body passes over the foot | Side | Picture |
+| Heel away | 1 | Heel-to-toe pitch at foot contact | Side | Picture |
+| Limb cadence | 0.5 | Correlation of forward and backward motion between opposite wrists and ankles | Side, diagonal | 3D |
+| Head control (experimental) | none | Vertical and lateral head wobble relative to the pelvis, scaled by estimated body height | Side | 3D |
+| Ankle collapse (experimental) | none | Inward movement of the ankle over the foot from landing to loading, scaled by foot length | Front | 3D |
+
+### What a walk can score
+
+| Walk | Counted laws it can score | Overall |
+| --- | --- | --- |
+| Towards the camera | Straight feet, Narrow base, Knee bow, Level columns | If three of them score |
+| Away from the camera | Narrow base, Knee bow, Level columns | Only if all three score |
+| Across the frame | Back chain / stack, Heel away, Limb cadence | Usually none: the far wrist is often hidden, which stops Limb cadence |
+| L-shaped, towards then across | All of the above | The recommended way to record |
+| Diagonal | Limb cadence | None |
+
+Don't compare overall scores of one-sided walks filmed from different sides: they
+count different laws. In tests on 10 people from one public dataset, with one camera
+height, Narrow base and Knee bow agreed between a camera in front and one behind, and
+Level columns often did not. Nothing has been checked against lab equipment. Walks
+with a turn have only been tested on a synthetic walker: at the turn a step can be
+missed, or counted twice.
 
 ## iPhone app
 
 The app reads the back camera, draws a stick figure with
 [knee and foot arrows](#knee-and-foot-arrows) on the walker and scores the walk law
 by law while they walk. It saves each walk as the same skeleton-only
-record the PC tool uses. It has been built and tested only without a phone; the
-[checklist](#on-device-checklist) has not been run on an iPhone.
+record the PC tool uses. The [checklist](#on-device-checklist) passed on an iPhone
+with rules version 3. The app has not been run on a phone with rules version 4.
 
 It needs iOS 15 or later. A free Apple ID is enough; you don't need a Mac.
 
@@ -229,9 +255,8 @@ The `.ipa` is the app file. GitHub builds it, without a signature. For AltStore,
 download it on the iPhone in Safari, at step 7 below. For Sideloadly, download it on
 the PC.
 
-1. Sign in to GitHub and open the [`ios` runs for the app's
-   branch](../../actions/workflows/ios.yml?query=branch%3A2026-12-23-coaching-rules).
-   Once that branch is merged, drop the branch filter.
+1. Sign in to GitHub and open the [`ios` runs for
+   `master`](../../actions/workflows/ios.yml?query=branch%3Amaster).
 2. Open the latest run with a green tick.
 3. Under **Artifacts**, download `GoataWoataML-unsigned.ipa`. It is the `.ipa`
    itself, not a zip.
@@ -315,12 +340,13 @@ is untested here.
 ### Film a walk
 
 1. Put the phone still on a stand at hip height, portrait or landscape, and open
-   the app. Allow the camera.
+   the app. Allow the camera. Don't lean it forward or back: the app corrects a
+   sideways tilt only.
 2. Walk with the whole body in view, feet included. In one go, walk towards the
    phone and then across in front of it, so that both front-view and side-view
-   laws can be scored. Stay in view for at least 5 seconds. Landscape from further
-   back fits a walk across better; choose it before you start, because turning the
-   phone ends the walk.
+   laws can be [scored](#what-a-walk-can-score). Stay in view for at least 5 seconds.
+   Landscape from further back fits a walk across better; choose it before you start,
+   because turning the phone ends the walk.
 
 Scores appear during the walk. A law that says **can't tell** gives a reason:
 `no … view` (walk in one of the named directions), `not enough steps`, `feet not
@@ -382,8 +408,8 @@ the app again over the old one if it no longer opens, and run the checklist. A n
 signer can lag behind a new iOS by days or weeks.
 
 To build the app yourself, use the [`ios` workflow](.github/workflows/ios.yml);
-it is the build. It runs on pushes to `master`, `2026-12-18-gait-analyzer-stage2`
-and `2026-12-23-coaching-rules`.
+it is the build. It runs on pushes to `master`, `2026-12-18-gait-analyzer-stage2`,
+`2026-12-23-coaching-rules` and `2026-12-23-flat-picture`.
 Once it is on the default branch it also runs monthly and by hand: open it under
 **Actions** and click **Run workflow**. GitHub [stops monthly
 runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
@@ -397,15 +423,14 @@ them again.
 - [ ] Someone walks past for 5 seconds or more. The stick figure sits on their
   body, the dot says **Tracking**, and "not enough steps" gives way to scores.
   (A figure but never **Tracking** is a bug: report it.)
-- [ ] From 2 to 3 m away the overall score is readable.
+- [ ] After a walk towards the phone and then across, the overall score is readable
+  from 2 to 3 m away.
 - [ ] They leave the picture. It says **Not tracking**, the scores stay under
   **Last walk** and **Walks saved** goes up by 1.
 - [ ] The pose rate stays at 15 a second or more.
 - [ ] The same walk with the phone level and then rolled about 10° gives Level
-  columns and Back chain / stack within a few points.
+  columns, Back chain / stack and Heel away within a few points.
 - [ ] The arrows start on the knee and toe and follow the leg.
-- [ ] Turning a knee inward on purpose while stepping makes its arrow red and
-  dashed.
 - [ ] Walking past also works in landscape, turned each way.
 - [ ] Turning the phone more than 2 seconds into a walk saves it and starts a new
   one.

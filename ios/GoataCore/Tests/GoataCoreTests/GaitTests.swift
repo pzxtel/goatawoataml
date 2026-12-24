@@ -29,13 +29,20 @@ final class GaitTests: XCTestCase {
     }
 
     func testStepsNeedAWalkerWhoTravels() throws {
-        var track = try Track(
+        let still = try Track(
             npz: NPZ.read(Fixtures.golden.appendingPathComponent("on_the_spot.npz")))
-        XCTAssertEqual(stepEvents(track).contacts, [])
-        for f in track.t.indices {
-            track.image[f] = track.image[f].map { [$0.x + 0.05 * track.t[f], $0.y] }
+        for (growth, drift, steps) in [
+            (0.0, 0.0, 0), (0.02, 0, 0), (0.05, 0, 8), (-0.05, 0, 8), (0, 0.1, 0), (0, 0.25, 8),
+        ] {
+            var track = still
+            for f in track.t.indices {
+                let t = track.t[f], trunk = 0.5 / 4  // of the picture's height
+                track.image[f] = track.image[f].map {
+                    0.5 + exp(growth * (t - 2.5)) * ($0 - 0.5) + SIMD2(drift * trunk * t, 0)
+                }
+            }
+            XCTAssertEqual(stepEvents(track).contacts.count, steps, "\(growth) \(drift)")
         }
-        XCTAssertEqual(stepEvents(track).contacts.count, 8)
     }
 
     private func assertClose(

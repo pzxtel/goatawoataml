@@ -73,16 +73,24 @@ def _event_frames(signal: np.ndarray, distance: float, prominence: float) -> np.
     return find_peaks(candidates, distance=distance)[0]
 
 
-def _travels(track: Track, frame: int) -> bool:
-    """Whether the walker nears, recedes or crosses the picture within 1 s of a step."""
-    near = np.abs(track.t - track.t[frame]) <= 1
+def _travelling(track: Track, contacts: list[Contact]) -> list[Contact]:
+    """Keep the contacts around which the walker nears, recedes or crosses the picture."""
+    if not contacts:
+        return []  # an infinite aspect has none, and can't be multiplied
     image = track.image * [track.aspect, 1]
     hips = (image[:, LEFT_HIP] + image[:, RIGHT_HIP]) / 2
-    trunk = np.linalg.norm((image[:, LEFT_SHOULDER] + image[:, RIGHT_SHOULDER]) / 2 - hips, axis=1)
-    across = np.linalg.norm(np.nanmax(hips[near], axis=0) - np.nanmin(hips[near], axis=0))
-    return bool(
-        np.nanmax(trunk[near]) >= 1.1 * np.nanmin(trunk[near]) or across >= 0.5 * trunk[frame]
-    )
+    shoulders = (image[:, LEFT_SHOULDER] + image[:, RIGHT_SHOULDER]) / 2
+    trunk = np.linalg.norm(shoulders - hips, axis=1)
+
+    def travels(contact: Contact) -> bool:
+        # Averages over the second before and the second after: jitter cancels out in them.
+        since = track.t - contact.t
+        before, after = (since >= -1) & (since <= 0), (since >= 0) & (since <= 1)
+        sizes = np.nanmean(trunk[before]), np.nanmean(trunk[after])
+        moved = np.linalg.norm(np.nanmean(hips[after], axis=0) - np.nanmean(hips[before], axis=0))
+        return max(sizes) >= 1.03 * min(sizes) or moved >= 0.15 * min(sizes)
+
+    return [contact for contact in contacts if travels(contact)]
 
 
 def detect_events(track: Track, body: BodyFrame) -> GaitEvents:
@@ -108,7 +116,7 @@ def detect_events(track: Track, body: BodyFrame) -> GaitEvents:
                 for frame in _event_frames(values, distance, prominence):
                     output.append(Contact(int(frame), foot, float(track.t[frame])))
 
-    events.contacts = [c for c in events.contacts if _travels(track, c.frame)]
+    events.contacts = _travelling(track, events.contacts)
     events.contacts.sort(key=lambda c: c.frame)
     events.toe_offs.sort(key=lambda c: c.frame)
     return events

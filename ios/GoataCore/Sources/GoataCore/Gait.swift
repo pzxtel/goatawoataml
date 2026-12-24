@@ -78,26 +78,36 @@ private func eventFrames(_ signal: [Double], distance: Double, prominence: Doubl
     return findPeaks(candidates, distance: distance)
 }
 
-/// Whether the walker nears, recedes or crosses the picture within 1 s of a step.
-private func travels(_ track: Track, _ frame: Int) -> Bool {
+/// Keep the contacts around which the walker nears, recedes or crosses the picture.
+private func travelling(_ track: Track, _ contacts: [Contact]) -> [Contact] {
     func distance(_ v: SIMD2<Double>) -> Double { (v * v).sum().squareRoot() }
-    func hipsAndTrunk(_ f: Int) -> (SIMD2<Double>, Double) {
-        let p = track.image[f]
-        let shape = SIMD2(track.aspect, 1)
-        let hips = shape * (p[Landmark.leftHip] + p[Landmark.rightHip]) / 2
-        let shoulders = shape * (p[Landmark.leftShoulder] + p[Landmark.rightShoulder]) / 2
-        return (hips, distance(shoulders - hips))
+    let shape = SIMD2(track.aspect, 1)
+    let hipsAndTrunk = track.image.map { p in
+        let hips = (shape * p[Landmark.leftHip] + shape * p[Landmark.rightHip]) / 2
+        let shoulders =
+            (shape * p[Landmark.leftShoulder] + shape * p[Landmark.rightShoulder]) / 2
+        return SIMD3(hips.x, hips.y, distance(shoulders - hips))
     }
-    var least = SIMD3(repeating: Double.nan), most = least  // hips x, hips y, trunk; NaN is skipped
-    for f in track.t.indices where abs(track.t[f] - track.t[frame]) <= 1 {
-        let (hips, trunk) = hipsAndTrunk(f)
-        for (k, value) in [hips.x, hips.y, trunk].enumerated() {
-            least[k] = .minimum(least[k], value)
-            most[k] = .maximum(most[k], value)
+    // The contact's own frame is never missing, so neither average is empty.
+    func mean(_ frames: [Int]) -> SIMD3<Double> {
+        var sum = SIMD3<Double>.zero, count = sum
+        for f in frames {
+            let value = hipsAndTrunk[f]
+            for k in 0..<3 where !value[k].isNaN {
+                sum[k] += value[k]
+                count[k] += 1
+            }
         }
+        return sum / count
     }
-    let across = distance([most.x - least.x, most.y - least.y])
-    return most.z >= 1.1 * least.z || across >= 0.5 * hipsAndTrunk(frame).1
+    return contacts.filter { contact in
+        // Averages over the second before and the second after: jitter cancels out in them.
+        let before = mean(track.t.indices.filter { (-1...0).contains(track.t[$0] - contact.t) })
+        let after = mean(track.t.indices.filter { (0...1).contains(track.t[$0] - contact.t) })
+        let least = min(before.z, after.z)
+        let moved = distance([after.x - before.x, after.y - before.y])
+        return max(before.z, after.z) >= 1.03 * least || moved >= 0.15 * least
+    }
 }
 
 /// Find contacts (peaks) and toe-offs (troughs) in the track and axes of `flatten`.
@@ -131,7 +141,7 @@ public func detectEvents(_ track: Track, _ body: BodyFrame) -> GaitEvents {
         }
     }
 
-    events.contacts.removeAll { !travels(track, $0.frame) }
+    events.contacts = travelling(track, events.contacts)
     // Swift's sort is stable: left stays before right in the same frame.
     events.contacts.sort { $0.frame < $1.frame }
     events.toeOffs.sort { $0.frame < $1.frame }

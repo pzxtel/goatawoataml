@@ -93,12 +93,22 @@ def test_contacts_count_and_alternate():
 
 
 @pytest.mark.parametrize("yaw", [0, 45, 90, 180])
-def test_steps_need_a_walker_who_travels(yaw):
-    walk = synth_walk(yaw_deg=yaw, growth=0)
+@pytest.mark.parametrize(("growth", "drift", "steps"), [
+    (0, 0, 0), (0.02, 0, 0), (0.05, 0, 8), (-0.05, 0, 8), (0, 0.1, 0), (0, 0.25, 8), (0, -0.25, 8),
+])
+def test_steps_need_a_walker_who_travels(yaw, growth, drift, steps):
+    walk = synth_walk(yaw_deg=yaw, growth=growth, aspect=9 / 16)
+    trunk = 0.5 / 4  # of the picture's height
+    walk.image[:, :, 0] += drift * trunk / walk.aspect * walk.t[:, None]
+    assert len(step_events(walk).contacts) == steps
+
+
+@pytest.mark.parametrize("yaw", [0, 180, 90])
+def test_jitter_of_a_person_standing_still_is_no_walk(yaw):
+    walk = synth_walk(n_steps=16, yaw_deg=yaw, growth=0)
+    rng = np.random.default_rng(0)
+    walk.image = walk.image[:1] + rng.normal(0, 0.003, walk.image.shape)
     assert step_events(walk).contacts == []
-    walk.image[:, :, 0] += 0.05 * walk.t[:, None]  # across the picture, about 0.8 trunk lengths in 2 s
-    assert len(step_events(walk).contacts) == 8
-    assert len(step_events(synth_walk(yaw_deg=yaw, growth=-0.1)).contacts) == 8
 
 
 def test_events_use_ankles_relative_to_hips_and_original_timestamps():

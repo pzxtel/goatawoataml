@@ -93,8 +93,16 @@ def _draw_arrow(
 
 
 def _draw_arrows(bgr: np.ndarray, pixels: np.ndarray, arrows: list[LegArrows]) -> None:
-    shoulders = pixels[[lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER]].mean(axis=0)
-    length = 0.6 * np.linalg.norm(shoulders - pixels[[lm.LEFT_HIP, lm.RIGHT_HIP]].mean(axis=0))
+    def middle(*joints: int) -> np.ndarray | None:
+        seen = pixels[list(joints)]
+        seen = seen[np.isfinite(seen).all(axis=1)]
+        return seen.mean(axis=0) if len(seen) else None  # one side will do
+
+    shoulders = middle(lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER)
+    hips = middle(lm.LEFT_HIP, lm.RIGHT_HIP)
+    if shoulders is None or hips is None:
+        return
+    length = 0.6 * np.linalg.norm(shoulders - hips)
     legs = {"left": (lm.LEFT_KNEE, lm.LEFT_FOOT_INDEX, _ACCENT),
             "right": (lm.RIGHT_KNEE, lm.RIGHT_FOOT_INDEX, _RIGHT_LEG)}
     for leg in arrows:
@@ -103,7 +111,7 @@ def _draw_arrows(bgr: np.ndarray, pixels: np.ndarray, arrows: list[LegArrows]) -
             (toe, leg.toe, leg_color, False),
             (knee, leg.knee, _KNEE_COLORS[leg.state], leg.state == "inside"),
         ):
-            if direction is None or not np.isfinite([*pixels[joint], length]).all():
+            if direction is None or not np.isfinite(pixels[joint]).all():
                 continue
             _draw_arrow(bgr, pixels[joint], length * image_step(direction), color, dashed)
 

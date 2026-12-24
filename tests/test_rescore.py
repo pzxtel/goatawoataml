@@ -150,6 +150,8 @@ def test_damaged_walk_is_named_and_the_rest_updated(tmp_path, damage):
     assert result.updated == (2 if damage == "copied walk" else 1)
     [failure] = result.failures
     assert failure.startswith(f"{bad_id}: ")
+    if damage == "copied walk":
+        assert failure.endswith("rename or delete the file")
     assert {name: files(tmp_path)[name] for name in untouched} == untouched
     assert load_record(tmp_path, good.id).meta["rules_version"] == "3"
 

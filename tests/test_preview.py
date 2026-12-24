@@ -126,21 +126,21 @@ def test_quit_closes_window_and_video_iterator(monkeypatch, display):
 GREEN, RED, GREY = preview._KNEE_COLORS.values()
 
 
-def _draw_left_leg(shoulders=True, **kwargs):
+def _draw_left_leg(hidden=(), **kwargs):
     """The left leg of an arrow pose, seen by a camera in front of it."""
     points = pose(**kwargs)
     points[lm.LEFT_SHOULDER], points[lm.RIGHT_SHOULDER] = (0.18, -0.5, 0), (-0.18, -0.5, 0)
     image = 0.5 + points[:, :2] / (2.4 + points[:, 2:])
-    if not shoulders:
-        image[[lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER]] = np.nan
+    image[list(hidden)] = np.nan
     leg = leg_arrows(points, FORWARD, LEFT)[0]
     rgb = np.zeros((600, 600, 3), dtype=np.uint8)
     picture = preview._render(rgb, image, None, [leg])[:, :600]
     pixels = image * 599
-    length = 0.6 * np.linalg.norm(
-        pixels[[lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER]].mean(axis=0)
-        - pixels[[lm.LEFT_HIP, lm.RIGHT_HIP]].mean(axis=0)
+    shoulders, hips = (
+        np.nanmean(pixels[pair], axis=0) if np.isfinite(pixels[pair]).any() else np.full(2, np.nan)
+        for pair in ([lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER], [lm.LEFT_HIP, lm.RIGHT_HIP])
     )
+    length = 0.6 * np.linalg.norm(shoulders - hips)
     return picture, pixels, leg, length, rgb, image
 
 
@@ -178,6 +178,17 @@ def test_foot_arrow_starts_at_the_toe_in_the_leg_colour():
     assert _along(picture, pixels[lm.LEFT_FOOT_INDEX], leg.toe, length, preview._ACCENT).all()
 
 
-def test_no_shoulders_means_no_arrows():
-    picture, _, _, _, rgb, image = _draw_left_leg(shoulders=False)
+@pytest.mark.parametrize("hidden", [(lm.LEFT_SHOULDER,), (lm.RIGHT_HIP,)])
+def test_one_hidden_shoulder_or_hip_keeps_the_arrows(hidden):
+    picture, pixels, leg, length, _, _ = _draw_left_leg(hidden)
+    assert _along(picture, pixels[lm.LEFT_FOOT_INDEX], leg.toe, length, preview._ACCENT).all()
+    assert _along(picture, pixels[lm.LEFT_KNEE], leg.knee, length, GREEN).all()
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("hidden", [
+    (lm.LEFT_SHOULDER, lm.RIGHT_SHOULDER), (lm.LEFT_HIP, lm.RIGHT_HIP),
+])
+def test_no_shoulders_or_no_hips_means_no_arrows(hidden):
+    picture, _, _, _, rgb, image = _draw_left_leg(hidden)
     np.testing.assert_array_equal(picture, preview._render(rgb, image, None, [])[:, :600])

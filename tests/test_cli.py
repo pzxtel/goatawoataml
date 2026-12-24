@@ -297,7 +297,8 @@ def test_cli_rescore_reports_counts_and_lost_labels(tmp_path, capsys):
     result = capsys.readouterr()
     assert result.out == (
         "Rescored 2 walks. 1 was already current.\n"
-        "1 hand-labelled walk lost labels for renamed laws. Add them again with: uv run goata label\n"
+        "1 hand-labelled walk lost labels for renamed laws. "
+        f'Add them again with: uv run goata label "{tmp_path}"\n'
     )
     assert result.err == ""
 
@@ -313,6 +314,29 @@ def test_cli_rescore_defaults_to_dataset_and_fails_on_a_damaged_walk(tmp_path, c
     result = capsys.readouterr()
     assert result.out == "Rescored 1 walk. 0 were already current.\n"
     assert result.err.startswith(f"{bad.id}: ")
+
+
+def test_cli_rescore_relabel_advice_for_the_default_dataset(tmp_path, capsys, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    make_old(Path("dataset"), save_walk(Path("dataset"), "trusted", "p01").id)
+
+    assert main(["rescore"]) == 0
+    assert capsys.readouterr().out.endswith("Add them again with: uv run goata label\n")
+
+
+def test_cli_rescore_names_a_missing_folder(tmp_path, capsys):
+    missing = tmp_path / "no such walks"
+
+    assert main(["rescore", str(missing)]) == 1
+    result = capsys.readouterr()
+    assert result.out == ""
+    assert result.err == f"No dataset folder at {missing}\n"
+    assert not missing.exists()
+
+
+def test_cli_rescore_accepts_an_empty_folder(tmp_path, capsys):
+    assert main(["rescore", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "Rescored 0 walks. 0 were already current.\n"
 
 
 def test_cli_rescore_stops_on_newer_walks(tmp_path, capsys):

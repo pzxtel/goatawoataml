@@ -99,9 +99,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Rescored {walks}. {result.current} {were} already current.")
         if result.relabel:
             walks = "walk" if result.relabel == 1 else "walks"
+            target = "" if args.dataset == Path("dataset") else f' "{args.dataset}"'
             print(
                 f"{result.relabel} hand-labelled {walks} lost labels for renamed laws. "
-                "Add them again with: uv run goata label"
+                f"Add them again with: uv run goata label{target}"
             )
         for failure in result.failures:
             print(failure, file=sys.stderr)

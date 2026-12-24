@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.backend_bases import KeyEvent, TimerBase
+from matplotlib.colors import to_hex
 from matplotlib.patches import FancyArrowPatch
 
 from goata.cli import main
@@ -13,6 +14,7 @@ from goata.laws import score_walk
 from goata.record import link_video, load_record, new_record, save_record
 from goata.track import LEFT_KNEE, LEFT_WRIST
 from tests.synth import synth_walk
+from tests.test_arrows import pose
 from tests.test_rescore import make_old, save_walk
 
 
@@ -321,5 +323,31 @@ def test_unreadable_knee_hides_the_previous_arrow():
         draw(31, "front")
         assert not _arrows(fig)["left knee"].get_visible()
         assert _arrows(fig)["left foot"].get_visible()
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize(("knee_out_deg", "color", "style", "side"), [
+    (20, "#3cdc50", "solid", 1), (-20, "#f03c3c", "dashed", -1),
+])
+def test_review_knee_arrow_in_the_front_view(knee_out_deg, color, style, side):
+    plt.switch_backend("Agg")
+    # The synthetic walker's feet stay level, so the loaded leg comes from the arrow pose.
+    track = synth_walk()
+    fig = plt.figure()
+    try:
+        draw, (ax, _) = _skeleton(fig, track, .02, .4, arrows=True)
+        track.world[30] = pose(knee_out_deg)
+        draw(30, "front")
+        arrow = _arrows(fig)["left knee"]
+        assert arrow.get_visible()
+        assert to_hex(arrow.get_edgecolor()) == color
+        assert arrow.get_linestyle() in (style, {"solid": "-", "dashed": "--"}[style])
+        # On screen, the walker's left is on the viewer's right.
+        start, end = ax.transData.transform(arrow._posA_posB)
+        assert side * (end[0] - start[0]) > 0
+        track.world[30, LEFT_KNEE] = np.nan
+        draw(30, "front")
+        assert not arrow.get_visible()
     finally:
         plt.close(fig)

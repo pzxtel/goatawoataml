@@ -33,6 +33,21 @@ def test_state_follows_the_knee_against_the_foot(out_deg, state):
     assert left_leg(pose(out_deg)).state == state
 
 
+def mirrored(points):
+    """The same walker with left and right swapped, so the right leg is loaded."""
+    out = points * (-1, 1, 1)
+    for a, b in ((lm.LEFT_HIP, lm.RIGHT_HIP), (lm.LEFT_KNEE, lm.RIGHT_KNEE),
+                 (lm.LEFT_ANKLE, lm.RIGHT_ANKLE), (lm.LEFT_HEEL, lm.RIGHT_HEEL),
+                 (lm.LEFT_FOOT_INDEX, lm.RIGHT_FOOT_INDEX)):
+        out[[a, b]] = out[[b, a]]
+    return out
+
+
+@pytest.mark.parametrize(("out_deg", "state"), [(20, "outside"), (-20, "inside")])
+def test_right_leg_state_follows_the_knee_against_the_foot(out_deg, state):
+    assert leg_arrows(mirrored(pose(out_deg)), FORWARD, LEFT)[1].state == state
+
+
 def test_directions_are_level_unit_vectors():
     leg = left_leg(pose())
     assert leg.toe == pytest.approx([0, 0, -1], abs=1e-9)

@@ -422,6 +422,11 @@ final class ScoringTests: XCTestCase {
             for law in scores.laws { XCTAssertEqual(law.score == nil, law.reason != nil, name) }
             if name != "infinite time" { XCTAssertNil(scores.overall, name) }
         }
+        // A turning walk has every law's view, so only the NaN time can stop one.
+        var turning = try golden("turning")
+        turning.t[40] = .nan
+        XCTAssertEqual(
+            Set(scoreWalk(turning, table: table).laws.map(\.reason)), ["frame rate too low"])
         XCTAssertEqual(
             scoreWalk(walk.slice(0..<0), table: table).laws[0].reason, "no front/back/diagonal view")
         XCTAssertEqual(scoreWalk(walk.slice(0..<1), table: table).laws[0].reason, "not enough steps")

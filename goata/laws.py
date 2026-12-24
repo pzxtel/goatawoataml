@@ -57,8 +57,8 @@ LAWS: tuple[Law, ...] = (
         missing_reason="knee direction unclear", weight=0.5),
     Law("knee_bow", "Knee bow", measures.knee_valgus_deg, -5, 5,
         ("front", "back"), True, False, "deg",
-        "Starting guess: 5° bowed out to 5° caved in puts a straight leg halfway, "
-        "with a spread of about 3° among healthy adults."),
+        "Starting guess: 5° bowed out scores full and 5° caved in scores zero, "
+        "so a straight leg gets half; healthy adults vary by about 3°."),
     Law("level_columns", "Level columns", measures.column_tilt_deg, 3, 8,
         ("front", "back"), False, False, "deg",
         "Starting guess: 3° allows a small tilt and 8° marks a clear departure from level."),

@@ -143,6 +143,7 @@ def test_raw_cases_hit_their_gates():
     assert first["laws"]["straight_feet"]["reason"] == "not enough steps"
     assert second["laws"]["straight_feet"]["reason"] == "feet not visible"
     assert second["laws"]["ankle_collapse"]["reason"] == "feet not visible"
+    assert second["laws"]["knee_bow"]["reason"] == "body not visible"
     assert second["laws"]["knee_vs_foot"]["reason"] == "knee direction unclear"
 
     long_gap = load_json("raw_long_gap")["pieces"]

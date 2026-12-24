@@ -8,6 +8,7 @@ from pathlib import Path
 from goata.laws import LAWS, RULES_VERSION, score_walk
 from goata.record import load_record, new_record, save_meta
 
+
 @dataclass
 class Rescored:
     updated: int
@@ -39,7 +40,7 @@ def _rescore_walk(dataset: Path, rec_id: str) -> bool:
     meta = old.meta
     # Saving goes by ID, so a copied file would overwrite the walk it came from.
     if meta["id"] != rec_id:
-        raise ValueError("the id inside does not match the file name")
+        raise ValueError("the id inside does not match the file name; rename or delete the file")
     rec = new_record(old.track, score_walk(old.track), meta["source"], meta["trust"], meta["group"])
     rec.id = rec.meta["id"] = rec_id
     dropped = False
@@ -54,6 +55,8 @@ def _rescore_walk(dataset: Path, rec_id: str) -> bool:
 
 
 def rescore(dataset: Path) -> Rescored:
+    if not dataset.is_dir():
+        raise ValueError(f"No dataset folder at {dataset}")
     result = Rescored(0, 0, 0, [])
     walks = []
     # Read every version before writing: one newer walk means nothing may change.

@@ -325,8 +325,8 @@ private func stackDepartureDeg(_ ctx: MeasureContext) -> Double? {
                 let trunk = departure(up, trunkRangeDeg) { f in
                     let shoulders = ctx.point(f, Landmark.leftShoulder)
                         + ctx.point(f, Landmark.rightShoulder)
-                    let hips = ctx.point(f, Landmark.leftHip) + ctx.point(f, Landmark.rightHip)
-                    return (shoulders - hips) / 2
+                    return (shoulders - ctx.point(f, Landmark.leftHip)
+                        - ctx.point(f, Landmark.rightHip)) / 2
                 }
                 let thigh = departure(-up, thighRangeDeg) { f in
                     ctx.point(f, leg.knee) - ctx.point(f, leg.hip)

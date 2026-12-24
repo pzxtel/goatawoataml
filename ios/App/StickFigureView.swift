@@ -36,11 +36,14 @@ struct StickFigureView: View {
     private static let left = Color(red: 0.45, green: 0.88, blue: 0.67)
     private static let right = Color(red: 1.0, green: 0.72, blue: 0.44)
     private static let outline = Color(white: 0.08)
-    private static let kneeColors: [LegArrows.State: Color] = [
-        .outside: Color(red: 0.24, green: 0.86, blue: 0.31),
-        .inside: Color(red: 0.94, green: 0.24, blue: 0.24),
-        .unloaded: Color(white: 0.59),
-    ]
+
+    private static func kneeColor(_ state: LegArrows.State) -> Color {
+        switch state {
+        case .outside: Color(red: 0.24, green: 0.86, blue: 0.31)
+        case .inside: Color(red: 0.94, green: 0.24, blue: 0.24)
+        case .unloaded: Color(white: 0.59)
+        }
+    }
 
     var body: some View {
         Canvas { context, size in
@@ -69,13 +72,17 @@ struct StickFigureView: View {
 
     // The arrow rules of goata/preview.py. A hidden joint is NaN, so its arrow is skipped.
     private func draw(_ arrows: [LegArrows], on points: [CGPoint], in context: GraphicsContext) {
-        func middle(_ a: Int, _ b: Int) -> CGPoint {
-            CGPoint(x: (points[a].x + points[b].x) / 2, y: (points[a].y + points[b].y) / 2)
+        // One side will do when the other is hidden.
+        func middle(_ a: Int, _ b: Int) -> CGPoint? {
+            let seen = [points[a], points[b]].filter { $0.x.isFinite && $0.y.isFinite }
+            guard let first = seen.first, let last = seen.last else { return nil }
+            return CGPoint(x: (first.x + last.x) / 2, y: (first.y + last.y) / 2)
         }
-        let shoulders = middle(Landmark.leftShoulder, Landmark.rightShoulder)
-        let hips = middle(Landmark.leftHip, Landmark.rightHip)
+        guard let shoulders = middle(Landmark.leftShoulder, Landmark.rightShoulder),
+            let hips = middle(Landmark.leftHip, Landmark.rightHip)
+        else { return }
         let length = 0.6 * hypot(shoulders.x - hips.x, shoulders.y - hips.y)
-        guard length > 0 else { return }  // false for NaN too
+        guard length > 0 else { return }
         for leg in arrows {
             let (knee, toe, legColor) =
                 leg.foot == .left
@@ -83,7 +90,7 @@ struct StickFigureView: View {
                 : (Landmark.rightKnee, Landmark.rightFootIndex, Self.right)
             for (joint, direction, color, dashed) in [
                 (toe, leg.toe, legColor, false),
-                (knee, leg.knee, Self.kneeColors[leg.state]!, leg.state == .inside),
+                (knee, leg.knee, Self.kneeColor(leg.state), leg.state == .inside),
             ] {
                 let start = points[joint]
                 guard let direction, start.x.isFinite, start.y.isFinite else { continue }
